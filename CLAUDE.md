@@ -20,9 +20,14 @@ The owner works from an iPhone: reply in Hebrew, code and UI text in English, ne
 
 ## Planned: Mash (the owner's idea, meant to set the app apart; build after the owner has judged the three styles)
 The owner picks two patterns they like, and Mash combines them in a smart way. Their examples: only the short sounds (cowbell, rimshot) of one mixed into the other; all toms of one replaced by the toms of the other; half Trap, half Dubstep.
-- Needs first: a list of saved patterns (favorites) to pick A and B from.
-- Proposal, not yet confirmed: per family (kick, snare and clap, hats, toms, short percussion, cymbals) choose A, B, both or none; one button proposes a combination; result is a normal pattern that can be edited, locked and undone.
-- "Smart" means: repeat the shorter one, one tempo and one swing for all, thin out hits that collide, keep one clear backbeat.
+**The screen, as the owner described it:** like two DJ decks. Pick pattern one, go and find pattern two. Then both stand side by side, also in portrait, as small overviews and not as full grids, with a crossfader between them. Far left plays 100 % of the first, far right 100 % of the second. Moving away from an end, parts of that pattern disappear one after another and are taken over by parts of the other. In the exact middle it is an even 50/50. It is a live preview. The Mash button then fixes the result and returns to the grid with the mix.
+
+Proposals, not yet confirmed by the owner:
+- Parts are families: kick, snare and clap, hats, toms, short percussion, cymbals. The fader hands them over one by one, small ones first, kick and backbeat near the middle. The same position always gives the same mix.
+- A tap on a part pins it to one side, whatever the fader does. A shuffle button changes the order of the handover.
+- Tempo and swing glide with the fader. The shorter pattern repeats. Hits that collide are thinned out, and there is one clear backbeat at every position.
+- The second pattern can be the current one, a new one from Generate, or a saved favorite, so favorites help but are not required.
+- The result is a normal pattern: edit, lock, undo, export.
 
 ## Decisions
 - Time is whole ticks, 960 per beat, never rounded to the grid. Quantize is only ever an explicit action.
