@@ -22,10 +22,16 @@ The owner works from an iPhone: reply in Hebrew, code and UI text in English, ne
 The owner picks two patterns they like, and Mash combines them in a smart way. Their examples: only the short sounds (cowbell, rimshot) of one mixed into the other; all toms of one replaced by the toms of the other; half Trap, half Dubstep.
 **The screen, as the owner described it:** like two DJ decks. Pick pattern one, go and find pattern two. Then both stand side by side, also in portrait, as small overviews and not as full grids, with a crossfader between them. Far left plays 100 % of the first, far right 100 % of the second. Moving away from an end, parts of that pattern disappear one after another and are taken over by parts of the other. In the exact middle it is an even 50/50. It is a live preview. The Mash button then fixes the result and returns to the grid with the mix.
 
+Confirmed by the owner:
+- The tempo moves with the fader (140 and 122 give 131 in the middle).
+- Each pattern keeps its own drum machine, so a mix can have a 707 kick and a 909 hat, in the preview and after Mash. The machine is part of the name of the exported MIDI, as a reminder of which sound to look for in Live.
+
+How to do that: an optional `kit` per lane (pattern file too, old files stay valid), the player picks the sound per lane, and the kit buttons set it for all lanes. Names such as `Kick_707_131bpm.mid`, and `Kick 707` for tracks in the Live Set. A drum the machine does not have must not carry its name (a 909 has no cowbell). One MIDI file for the whole pattern has no room for a name per drum. This is useful without Mash and can come before it.
+
 Proposals, not yet confirmed by the owner:
 - Parts are families: kick, snare and clap, hats, toms, short percussion, cymbals. The fader hands them over one by one, small ones first, kick and backbeat near the middle. The same position always gives the same mix.
 - A tap on a part pins it to one side, whatever the fader does. A shuffle button changes the order of the handover.
-- Tempo and swing glide with the fader. The shorter pattern repeats. Hits that collide are thinned out, and there is one clear backbeat at every position.
+- Swing glides with the fader too. The shorter pattern repeats. Hits that collide are thinned out, and there is one clear backbeat at every position.
 - The second pattern can be the current one, a new one from Generate, or a saved favorite, so favorites help but are not required.
 - The result is a normal pattern: edit, lock, undo, export.
 
