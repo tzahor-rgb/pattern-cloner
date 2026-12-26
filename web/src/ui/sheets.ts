@@ -15,7 +15,7 @@ export class AddSheet {
   open() { this.sheet.open(); }
 }
 
-export interface LaneHost { pattern(): Pattern; kit(): KitId; changed(): void; listen(l: Lane): void }
+export interface LaneHost { pattern(): Pattern; kit(): KitId; changed(): void; listen(l: Lane): void; /** The kind of drum of a lane was corrected. */ remapped(from: Lane, to: Lane): void }
 
 export class LaneSheet {
   private lane!: Lane;
@@ -34,7 +34,7 @@ export class LaneSheet {
     $('.drums', r).onclick = e => {
       const d = drumOf(e), l = this.lane;
       if (!d) return;
-      change(() => { if (!l.drum || l.name === DRUMS[l.drum].name) l.name = DRUMS[d].name; l.drum = d; l.note = DRUMS[d].note; })();
+      change(() => { const before = { ...l }; if (!l.drum || l.name === DRUMS[l.drum].name) l.name = DRUMS[d].name; l.drum = d; l.note = DRUMS[d].note; host.remapped(before, l); })();
       host.listen(l);
     };
     const note = (by: number) => change(() => { this.lane.note = Math.min(127, Math.max(0, this.lane.note + by)); });
@@ -91,6 +91,8 @@ export interface PatternHost {
   fresh(demo: boolean): void;
   open(file: File): Promise<void>;
   check(): void;
+  /** How the notes read from pictures differ from the corrected pattern, or null. */
+  report(): string | null;
 }
 
 export class PatternSheet {
@@ -100,6 +102,7 @@ export class PatternSheet {
       <section><h2>Name</h2><input class="text name" maxlength="60" enterkeyhint="done" autocomplete="off" aria-label="Name"></section>
       <section><h2>Length</h2><div class="stepper"><button class="less" aria-label="Fewer bars">−</button><output></output><button class="more" aria-label="More bars">+</button></div><button class="wide double">Double, with a copy of all notes</button><p class="remarks" role="status"></p></section>
       <section><h2>Start over</h2><div class="two"><button class="new">New pattern</button><button class="demo">Test pattern</button></div><label class="pick wide">Open a pattern file<input type="file" accept=".json,application/json"></label><p class="info">Replaces the current pattern. Undo brings it back. To keep it, export it as a pattern file first.</p></section>
+      <section class="reading"><h2>Reading report</h2><pre class="report"></pre><div class="two"><button class="share">Share</button><button class="copy">Copy</button></div><p class="info">Counts what you corrected after the import. Correct every note first; then the numbers show how well the picture was read.</p></section>
       <section><h2>Screen recordings</h2><button class="wide check">Check what this iPhone can do</button></section>
       <p class="info">Pattern Cloner ${escape(version)}. Notes are saved on this device after every change. <a href="./licenses.txt" target="_blank">Licenses</a></p>`);
     const r = this.sheet.body, name = $<HTMLInputElement>('.name', r), file = $<HTMLInputElement>('input[type=file]', r), say = (t: string) => { $('.remarks', r).textContent = t; };
@@ -112,6 +115,8 @@ export class PatternSheet {
     $('.new', r).onclick = () => { host.fresh(false); this.sheet.close(); };
     $('.demo', r).onclick = () => { host.fresh(true); this.sheet.close(); };
     $('.check', r).onclick = () => { this.sheet.close(); host.check(); };
+    $('.share', r).onclick = () => void navigator.share?.({ text: $('.report', r).textContent! }).catch(() => {});
+    $('.copy', r).onclick = () => void navigator.clipboard.writeText($('.report', r).textContent!).then(() => { $('.copy', r).textContent = 'Copied'; setTimeout(() => { $('.copy', r).textContent = 'Copy'; }, 1500); }, () => {});
     file.onchange = async () => {
       const f = file.files?.[0];
       file.value = '';
@@ -123,6 +128,9 @@ export class PatternSheet {
   private draw() {
     const r = this.sheet.body, p = this.host.pattern();
     $<HTMLInputElement>('.name', r).value = p.name;
+    const report = this.host.report();
+    $('.reading', r).hidden = !report;
+    $('.report', r).textContent = report;
     $('output', r).innerHTML = `<b>${p.bars}</b> ${p.bars === 1 ? 'bar' : 'bars'}`;
     $<HTMLButtonElement>('.less', r).disabled = p.bars <= 1;
     $<HTMLButtonElement>('.more', r).disabled = p.bars >= MAX_BARS;

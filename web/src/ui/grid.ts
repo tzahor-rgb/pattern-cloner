@@ -22,8 +22,12 @@ export interface GridHost {
 export class Grid {
   selected: Selection | null = null;
   private readonly head = $('#playhead');
+  private readonly strip = $('#strip');
+  /** Pictures above the grid, on the same time axis. */
+  pictures: { url: string; start: number; length: number }[] = [];
   private perTick = 0.1;
   private touched = 0;
+  private drawn = '';
 
   constructor(private readonly root: HTMLElement, private readonly rows: HTMLElement, private readonly host: GridHost) {
     rows.addEventListener('click', e => this.tap(e));
@@ -50,6 +54,9 @@ export class Grid {
         return `<div class="row c${i % 8}" data-lane="${i}"><button class="lane-head"><b>${escape(l.name)}</b>${instead ? `<small>≈ ${escape(instead)}</small>` : ''}</button><div class="cells">${l.notes.map((n, k) =>
           `<i data-note="${k}" class="${n === this.selected?.note ? 'sel' : ''}${n.uncertain ? ' maybe' : ''}" style="left:${x(n.start)};width:${x(Math.min(n.length, end - n.start))};--v:${(n.velocity / 127).toFixed(3)}"><u></u></i>`).join('')}</div></div>`;
       }).join('') + '<div class="row"><button class="add-lane">+ Add drum</button></div>';
+    // Only touched when something changed, so that the pictures do not flicker.
+    const strip = this.pictures.map(q => `<img src="${q.url}" alt="" style="left:${x(q.start)};width:${x(q.length)}">`).join('');
+    if (strip !== this.drawn) { this.drawn = strip; $('div', this.strip).innerHTML = strip; }
     if (before !== this.perTick) this.root.scrollLeft = left * this.perTick;
   }
 

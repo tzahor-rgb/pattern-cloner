@@ -1,11 +1,13 @@
-import { demoPattern, double, isFree, lane, quantize, readPattern, setBars, TICKS_PER_BAR, type Pattern } from '@pattern-cloner/engine';
+import { compare, demoPattern, double, isFree, lane, quantize, readPattern, setBars, TICKS_PER_BAR, type Lane } from '@pattern-cloner/engine';
 import { Player } from './audio/player.ts';
 import { KITS, type KitId } from './kits/kits.ts';
 import { History } from './lib/history.ts';
-import { loadPattern, loadSettings, savePattern, saveSettings } from './lib/store.ts';
+import { pictureUrl, tidyPictures } from './lib/pictures.ts';
+import { loadPattern, loadSettings, savePattern, saveSettings, type Work } from './lib/store.ts';
 import { $, escape } from './ui/dom.ts';
 import { ExportSheet } from './ui/exportsheet.ts';
 import { Grid, type Selection } from './ui/grid.ts';
+import { ImportSheet } from './ui/importsheet.ts';
 import { RecordingCheck } from './ui/recordingcheck.ts';
 import { AddSheet, GridSheet, LaneSheet, PatternSheet, STEPS } from './ui/sheets.ts';
 import { tempo, tempoHtml } from './ui/tempo.ts';
@@ -18,12 +20,14 @@ $('#app').innerHTML = `
     <button id="menu"><span></span></button>
     <button id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3"/></svg></button>
     <button id="redo" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 5 5 5-5 5M20 10H10a6 6 0 0 0 0 12h3"/></svg></button>
+    <button id="import">Import</button>
     <button id="export">Export</button>
   </header>
   <div id="tools">${tempoHtml}<button id="step"></button><button id="out" aria-label="Show more bars"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6"/></svg></button><button id="in" aria-label="Show fewer bars"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6M10 7v6"/></svg></button></div>
-  <main id="grid"><div id="stage"><div id="rows"></div><div id="playhead" hidden></div></div></main>
+  <main id="grid"><div id="stage"><div id="strip" hidden><button><b>Picture</b><small></small></button><div></div></div><div id="rows"></div><div id="playhead" hidden></div></div></main>
+  <div id="doubts" hidden><span></span><button>Next</button></div>
   <div id="note" hidden>
-    <p class="doubt"><span></span><button class="keep">It is right</button></p>
+    <p class="doubt"><span></span><button class="keep">It is right</button><button class="next">Next</button></p>
     <div class="velocity"><span>Velocity</span><input type="range" min="1" max="127" aria-label="Velocity"><output></output></div>
     <div class="edit">
       <button data-nudge="-10" aria-label="Earlier">◂</button><span class="at"></span><button data-nudge="10" aria-label="Later">▸</button>
@@ -33,9 +37,9 @@ $('#app').innerHTML = `
     <button id="play">Play</button><button id="loop" aria-label="Loop"><svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button>
     ${KITS.map(k => `<button data-kit="${k}">${k}</button>`).join('')}</div></footer>`;
 
-const settings = loadSettings({ kit: '909', loop: true, step: 240, view: innerWidth > innerHeight ? 2 : 1 });
-let pattern: Pattern = loadPattern();
-const history = new History<Pattern>(200), player = new Player(() => pattern);
+const settings = loadSettings({ kit: '909', loop: true, step: 240, view: innerWidth > innerHeight ? 2 : 1, picture: true });
+let pattern: Work = loadPattern();
+const history = new History<Work>(200), player = new Player(() => pattern);
 player.kit = KITS.includes(settings.kit) ? settings.kit : '909';
 player.loop = settings.loop;
 history.reset(pattern);
@@ -53,7 +57,7 @@ function commit() {
   if (!savePattern(pattern)) status('This change could not be saved on the device. Export a pattern file to keep it.');
   draw();
 }
-function replace(p: Pattern) { grid.selected = null; pattern = p; }
+function replace(p: Work) { grid.selected = null; pattern = p; }
 const keep = () => { saveSettings({ ...settings, kit: player.kit, loop: player.loop }); };
 
 const grid = new Grid($('#grid'), $('#rows'), {
@@ -72,6 +76,24 @@ const grid = new Grid($('#grid'), $('#rows'), {
   playFrom: tick => void player.play(tick),
   dragged(s, done) { delete s.note.uncertain; if (done) commit(); else draw(); },
 });
+/** The original picture above the grid, as far as there is one. */
+let showing = '';
+async function drawStrip() {
+  const refs = pattern.source?.pictures ?? [], strip = $('#strip'), open = settings.picture;
+  strip.hidden = !refs.length;
+  strip.classList.toggle('closed', !open);
+  $('#grid').classList.toggle('pictured', !!refs.length && open); $('#grid').classList.toggle('picture-closed', !!refs.length && !open);
+  $('#strip small').textContent = open ? 'Hide' : 'Show';
+  const key = JSON.stringify(refs);
+  if (key === showing) return;
+  showing = key;
+  const found = await Promise.all(refs.map(async r => ({ ...r, url: await pictureUrl(r.id) })));
+  if (key !== showing) return;
+  grid.pictures = found.flatMap(f => (f.url ? [{ url: f.url, start: f.start, length: f.length }] : []));
+  grid.draw();
+}
+const doubts = () => pattern.lanes.flatMap(l => l.notes.filter(n => n.uncertain).map(note => ({ lane: l, note }))).sort((a, b) => a.note.start - b.note.start);
+
 function select(s: Selection | null) {
   grid.selected = s;
   draw();
@@ -86,7 +108,11 @@ const addSheet = new AddSheet(d => {
   $('#grid').scrollTop = 1e6;
   if (!player.playing) void player.preview(l);
 });
-const laneSheet = new LaneSheet({ pattern: () => pattern, kit: () => player.kit, changed() { grid.selected = null; commit(); }, listen: l => void player.preview(l) });
+const laneSheet = new LaneSheet({ pattern: () => pattern, kit: () => player.kit, changed() { grid.selected = null; commit(); }, listen: l => void player.preview(l), remapped(from, to) {
+  // The reading was right about the notes, so the report follows a corrected drum.
+  const key = (l: Lane) => l.drum ?? l.name;
+  for (const l of pattern.source?.read ?? []) if (key(l) === key(from)) { l.drum = to.drum; l.name = to.name; l.note = to.note; }
+} });
 const gridSheet = new GridSheet(() => settings.step, s => { settings.step = s; keep(); draw(); }, strength => {
   grid.selected = null;
   const r = quantize(pattern, settings.step, strength);
@@ -102,10 +128,32 @@ const patternSheet = new PatternSheet({
   fresh(demo) { player.stop(); replace(demo ? demoPattern() : { name: 'Pattern', bpm: pattern.bpm, bars: 2, lanes: (['kick', 'snare', 'clap', 'closedHat', 'openHat'] as const).map(d => lane(d, [])) }); commit(); },
   async open(f) { const p = readPattern(await f.text()); player.stop(); replace(p); commit(); },
   check: () => check.open(),
+  report() {
+    if (!pattern.source) return null;
+    const all = compare(pattern, { lanes: pattern.source.read }), sum = (f: (d: typeof all[0]) => number) => all.reduce((n, d) => n + f(d), 0), at = (t: number) => `${Math.floor(t / TICKS_PER_BAR) + 1}.${Math.floor(t / 960) % 4 + 1}.${Math.floor((t % 960) / 240) + 1}`;
+    const line = (name: string, right: number, missed: number, extra: number, moved: number) => `${name}: ${right} right, ${missed} missed, ${extra} extra, ${moved} misplaced`;
+    return [`Pattern Cloner ${__APP_VERSION__}`, line('All', sum(d => d.right), sum(d => d.missed.length), sum(d => d.extra.length), sum(d => d.moved.length)),
+      ...all.flatMap(d => [line(d.name, d.right, d.missed.length, d.extra.length, d.moved.length), ...(d.missed.length ? [`  missed at ${d.missed.map(at).join(', ')}`] : []), ...(d.extra.length ? [`  extra at ${d.extra.map(at).join(', ')}`] : []), ...(d.moved.length ? [`  misplaced at ${d.moved.map(m => at(m.to)).join(', ')}`] : [])])].join('\n');
+  },
 }, __APP_VERSION__);
 const setBpm = (bpm: number) => { pattern.bpm = bpm; commit(); };
 const showTempo = tempo($('#tools'), () => pattern.bpm, setBpm);
 const exportSheet = new ExportSheet(() => pattern, setBpm);
+
+const importSheet = new ImportSheet(() => pattern, r => {
+  player.stop();
+  const old = r.pattern.lanes.length && pattern.source && (r.pattern as Work).source;
+  // Added to a pattern that came from pictures: keep those as well.
+  const read = old ? structuredClone(old.read) : [];
+  for (const l of r.read) { const same = read.find(q => q.drum === l.drum); if (same) same.notes.push(...l.notes); else read.push(l); }
+  replace({ ...r.pattern, source: { pictures: [...(old ? old.pictures : []), ...r.pictures], read } });
+  settings.step = r.step; settings.picture = true;
+  keep(); commit();
+  $('#grid').scrollLeft = 0;
+  const n = doubts().length;
+  if (r.lost) status('The picture could not be kept on this device. It is shown until you close the app.');
+  else status(n ? 'Compare with the picture. Tap Next to go through the notes marked with ?.' : 'Compare with the picture and press Play.');
+});
 
 const VIEWS = [0.5, 1, 2, 4, 8, 16, 32, 64];
 const zoom = (by: number) => () => {
@@ -121,9 +169,13 @@ function draw() {
   $<HTMLButtonElement>('#in').disabled = settings.view <= VIEWS[0];
   $<HTMLButtonElement>('#out').disabled = settings.view >= pattern.bars;
   if (document.activeElement !== $('#tools input')) showTempo();
+  void drawStrip();
   grid.draw();
   drawNote();
   drawPlayer();
+  const open = doubts().length;
+  $('#doubts').hidden = !open || !!grid.selected?.note.uncertain;
+  $('#doubts span').textContent = `${open} ${open === 1 ? 'note' : 'notes'} to check`;
 }
 
 function drawNote() {
@@ -152,8 +204,18 @@ player.onChange = () => { drawPlayer(); if (!frame) follow(); };
 player.onError = text => status(`No sound: ${text}. Try again.`);
 
 $('#menu').onclick = () => patternSheet.open();
+$('#import').onclick = () => { player.stop(); importSheet.open(); };
+$('#strip button').onclick = () => { settings.picture = !settings.picture; keep(); draw(); };
+/** Goes to the next note that may be wrong, in the middle of the view so that the picture above it can be compared. */
+const nextDoubt = () => {
+  const all = doubts(), now = all.findIndex(d => d.note === grid.selected?.note), next = all[(now + 1) % all.length], from = grid.selected?.note.start ?? 0;
+  select(now < 0 ? all.find(d => d.note.start >= from) ?? next : next);
+  status('');
+  $('.sel', $('#rows'))?.scrollIntoView({ block: 'center', inline: 'center' });
+};
+$('#doubts button').onclick = nextDoubt;
 $('#export').onclick = () => { exportSheet.open(); };
-const travel = (p: Pattern | null) => { if (!p) return; replace(p); if (!savePattern(p)) status('This change could not be saved on the device.'); draw(); };
+const travel = (p: Work | null) => { if (!p) return; replace(p); if (!savePattern(p)) status('This change could not be saved on the device.'); draw(); };
 $('#undo').onclick = () => travel(history.undo());
 $('#redo').onclick = () => travel(history.redo());
 $('#step').onclick = () => gridSheet.open();
@@ -182,7 +244,7 @@ $('#note').addEventListener('click', e => {
   } else if (b.dataset.length) {
     const half = settings.step / 2;
     n.length = Math.min(end - n.start, Math.max(half, (Math.round(n.length / half) + Number(b.dataset.length)) * half));
-  } else if (b.classList.contains('delete')) { s.lane.notes = s.lane.notes.filter(x => x !== n); grid.selected = null; } else if (b.classList.contains('keep')) delete n.uncertain;
+  } else if (b.classList.contains('delete')) { s.lane.notes = s.lane.notes.filter(x => x !== n); grid.selected = null; } else if (b.classList.contains('keep')) delete n.uncertain; else if (b.classList.contains('next')) return nextDoubt();
   commit();
 });
 
@@ -191,4 +253,5 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 if (import.meta.env.PROD) void navigator.serviceWorker?.register('./sw.js').catch(() => {});
 void navigator.storage?.persist?.().catch(() => {});
 player.preload();
+void tidyPictures(pattern.source?.pictures.map(q => q.id) ?? []);
 draw();

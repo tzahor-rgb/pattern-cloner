@@ -4,11 +4,11 @@ Copies drum patterns from a screenshot or a screen recording to MIDI, for Ableto
 
 **App:** https://tzahor-rgb.github.io/pattern-cloner/
 
-Status: stage 2 of 6. Patterns can be entered by hand, heard with a 707, 808 or 909 kit, and exported. Recognition comes next.
+Status: stage 3 of 6. Reads drum notes from screenshots of an Ableton Live piano roll, so far checked on generated pictures only. Patterns can be corrected next to the picture, heard with a 707, 808 or 909 kit, and exported. Screen recordings come next.
 
 | Folder | What |
 |---|---|
-| `engine/` | Pattern model, MIDI and, later, recognition. Runs in browsers and in Node.js |
+| `engine/` | Pattern model, recognition and MIDI. Runs in browsers and in Node.js |
 | `packages/live-set/` | Writes Ableton Live Sets. Shared with [LoopSketch](https://github.com/tzahor-rgb/loopsketch) |
 | `web/` | The iPhone app |
 | `desktop/` | Placeholder for a Max for Live device |
