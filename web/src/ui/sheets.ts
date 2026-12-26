@@ -1,5 +1,5 @@
 import { DRUMS, MAX_BARS, noteName, type Drum, type Lane, type Pattern } from '@pattern-cloner/engine';
-import { soundFor, type KitId } from '../kits/kits.ts';
+import { KITS, soundFor, type KitId } from '../kits/kits.ts';
 import { $, escape } from './dom.ts';
 import { Sheet } from './sheet.ts';
 
@@ -15,12 +15,13 @@ export class AddSheet {
   open() { this.sheet.open(); }
 }
 
-export interface LaneHost { pattern(): Pattern; kit(): KitId; changed(): void; listen(l: Lane): void; /** The kind of drum of a lane was corrected. */ remapped(from: Lane, to: Lane): void }
+export interface LaneHost { pattern(): Pattern; changed(): void; listen(l: Lane): void; /** The kind of drum of a lane was corrected. */ remapped(from: Lane, to: Lane): void }
 
 export class LaneSheet {
   private lane!: Lane;
   private readonly sheet = new Sheet(`
     <section><h2>Name</h2><div class="named"><input class="text name" maxlength="40" enterkeyhint="done" autocomplete="off" aria-label="Name"><button class="listen">Listen</button></div></section>
+    <section><h2>Drum machine</h2><div class="seg">${KITS.map(k => `<button data-machine="${k}">${k}</button>`).join('')}</div><p class="info">What you hear here, and part of the name in every export. MIDI itself has no sound.</p></section>
     <section><h2>Kind of drum</h2>${drumButtons}<p class="info instead"></p></section>
     <section><h2>MIDI note in a Drum Rack</h2><div class="stepper"><button class="down" aria-label="Lower">−</button><output></output><button class="up" aria-label="Higher">+</button></div><p class="info">Choosing a kind of drum sets its standard note.</p></section>
     <section><h2>Order</h2><div class="two"><button class="earlier">Move up</button><button class="later">Move down</button></div></section>
@@ -37,6 +38,7 @@ export class LaneSheet {
       change(() => { const before = { ...l }; if (!l.drum || l.name === DRUMS[l.drum].name) l.name = DRUMS[d].name; l.drum = d; l.note = DRUMS[d].note; host.remapped(before, l); })();
       host.listen(l);
     };
+    r.querySelectorAll<HTMLElement>('[data-machine]').forEach(b => { b.onclick = () => { change(() => { this.lane.kit = b.dataset.machine as KitId; })(); host.listen(this.lane); }; });
     const note = (by: number) => change(() => { this.lane.note = Math.min(127, Math.max(0, this.lane.note + by)); });
     $('.down', r).onclick = note(-1); $('.up', r).onclick = note(1);
     const move = (by: number) => change(() => {
@@ -51,11 +53,12 @@ export class LaneSheet {
   open(lane: Lane) { this.lane = lane; this.draw(); this.sheet.open(); }
 
   private draw() {
-    const l = this.lane, r = this.sheet.body, all = this.host.pattern().lanes, { instead } = soundFor(this.host.kit(), l);
+    const l = this.lane, r = this.sheet.body, all = this.host.pattern().lanes, instead = l.kit && soundFor(l.kit, l).instead;
     this.sheet.title = l.name;
     $<HTMLInputElement>('.name', r).value = l.name;
     r.querySelectorAll<HTMLElement>('[data-drum]').forEach(b => { const on = b.dataset.drum === l.drum; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-    $('.instead', r).textContent = instead ? `The ${this.host.kit()} does not have this drum. You hear: ${instead}.` : '';
+    $('.instead', r).textContent = instead ? `The ${l.kit} does not have this drum. You hear: ${instead}. Exports leave out the machine.` : '';
+    r.querySelectorAll<HTMLElement>('[data-machine]').forEach(b => { const on = b.dataset.machine === l.kit; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     const twin = all.find(x => x !== l && x.note === l.note);
     $('output', r).innerHTML = `<b>${noteName(l.note)}</b> ${l.note}${twin ? `<small>Same note as ${escape(twin.name)}</small>` : ''}`;
     $<HTMLButtonElement>('.earlier', r).disabled = all[0] === l;

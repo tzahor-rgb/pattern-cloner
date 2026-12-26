@@ -1,7 +1,7 @@
-import { DRUMS, type Drum, type Lane } from '@pattern-cloner/engine';
+import { DRUMS, MACHINES, type Drum, type Lane, type Machine } from '@pattern-cloner/engine';
 
-export type KitId = '707' | '808' | '909';
-export const KITS: KitId[] = ['707', '808', '909'];
+export type KitId = Machine;
+export const KITS: readonly KitId[] = MACHINES;
 
 /** The drums each machine has. */
 const HAS: Record<KitId, Drum[]> = {
@@ -22,6 +22,11 @@ export function soundFor(kit: KitId, lane: Pick<Lane, 'drum' | 'note'>): { drum:
   const drum = HAS[kit].includes(want) ? want : NEAR[want]!.find(d => HAS[kit].includes(d))!;
   return { drum, instead: drum === lane.drum ? null : kit === '808' && drum === 'crash' ? 'Cymbal' : DRUMS[drum].name };
 }
+
+/** The machine of a lane, or null when there is none or it does not have this drum: a "Cowbell 909" would send you looking for a sound that never was. */
+export const machineOf = (l: Pick<Lane, 'drum' | 'note' | 'kit'>): KitId | null => (l.kit && !soundFor(l.kit, l).instead ? l.kit : null);
+/** "Kick" of a 707 is "Kick 707" in every export. */
+export function exportName(l: Lane): string { const m = machineOf(l); return m && !l.name.includes(m) ? `${l.name} ${m}` : l.name; }
 
 export const soundsOf = (kit: KitId) => HAS[kit];
 

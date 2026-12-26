@@ -22,6 +22,10 @@ export const DRUMS = {
 
 export type Drum = keyof typeof DRUMS;
 
+/** Drum machines a lane can be meant for. Only a reminder of the sound: no MIDI depends on it. */
+export const MACHINES = ['707', '808', '909'] as const;
+export type Machine = typeof MACHINES[number];
+
 /** Plays a sample at its original pitch in Simpler. */
 export const C3 = 60;
 

@@ -34,3 +34,20 @@ test('a drum named like the pattern does not overwrite the whole pattern', async
   const names = (await exportFiles(p, all)).files.map(f => f.name.toLowerCase());
   expect(new Set(names).size).toBe(names.length);
 });
+
+test('the drum machine is in the names, but never one that does not have the drum', async () => {
+  const p = demoPattern(), [kick, clap, closed, open] = p.lanes;
+  kick.kit = '707'; clap.kit = '707'; closed.kit = '909'; open.kit = '909'; p.lanes[4].kit = '808';
+  p.lanes.push({ name: 'Cowbell', drum: 'cowbell', note: 56, kit: '909', notes: [{ start: 0, length: 60, velocity: 90 }] }, { name: 'My 909 rim', drum: 'rim', note: 37, kit: '909', notes: [{ start: 0, length: 60, velocity: 90 }] });
+  const r = await exportFiles(p, all);
+  expect(r.files.map(f => f.name)).toEqual(['Kick_707_124bpm.mid', 'Clap_707_124bpm.mid', 'Closed_Hat_909_124bpm.mid', 'Open_Hat_909_124bpm.mid', 'Crash_808_124bpm.mid', 'Cowbell_124bpm.mid', 'My_909_rim_124bpm.mid', 'Pattern_124bpm.mid', 'Pattern_124bpm.als', 'Pattern_124bpm.json']);
+  expect(r.remarks.join()).toMatch(/no place for the drum machine/);
+  const set = await new Response(r.files[8].stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  for (const n of ['Kick 707', 'Closed Hat 909', 'Cowbell']) expect(set).toContain(`Value="${n}"`);
+  expect(set).not.toContain('Cowbell 909');
+  expect(readPattern(await r.files[9].text())).toEqual(p);
+  // The track name inside the MIDI file is the same.
+  expect(parseMidi(await bytes(r.files[0])).tracks[0].find(e => e.type === 'trackName')).toMatchObject({ text: 'Kick 707' });
+  for (const l of p.lanes) l.kit = '707';
+  expect((await exportFiles(p, all)).files.map(f => f.name)).toContain('Pattern_707_124bpm.mid');
+});

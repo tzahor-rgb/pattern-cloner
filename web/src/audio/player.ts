@@ -10,8 +10,9 @@ const wait = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 interface Voice { source: AudioBufferSourceNode; gain: GainNode; time: number }
 type Sounds = Partial<Record<Drum, { buffer: AudioBuffer; scale: number }>>;
 
-/** Plays the pattern with a test kit. Reads the pattern while it plays, so edits need no restart. */
+/** Plays the pattern, every lane with the sound of its machine. Reads the pattern while it plays, so edits need no restart. */
 export class Player {
+  /** For lanes without a machine of their own. */
   kit: KitId = '909';
   loop = true;
   playing = false;
@@ -59,6 +60,7 @@ export class Player {
       const resumed = ctx.resume().catch(() => {});
       this.ctx = ctx;
       this.kits.clear();
+      this.loaded.clear();
       // Several loud drums at once must not distort.
       const limiter = new DynamicsCompressorNode(ctx, { threshold: -4, knee: 2, ratio: 20, attack: 0.002, release: 0.08 });
       this.out = new GainNode(ctx, { gain: 0.7 });
@@ -84,16 +86,17 @@ export class Player {
     k = kit === '909'
       ? Promise.resolve().then(() => { for (const d of DRUMS_909) { const x = synth909(d, ctx.sampleRate), b = ctx.createBuffer(1, x.length, ctx.sampleRate); b.getChannelData(0).set(x); add(d, b); } return sounds; })
       : Promise.all(soundsOf(kit).map(async d => add(d, await ctx.decodeAudioData((await this.file(kit, d)).slice(0))))).then(() => sounds);
-    k.catch(() => this.kits.delete(kit));
+    k.then(s => { if (this.ctx === ctx) this.loaded.set(kit, s); }, () => this.kits.delete(kit));
     this.kits.set(kit, k);
     return k;
   }
-  private loaded: Sounds = {};
+  private readonly loaded = new Map<KitId, Sounds>();
 
   private hit(lane: Lane, velocity: number, time: number) {
-    const ctx = this.ctx!, { drum } = soundFor(this.kit, lane), s = this.loaded[drum];
+    const ctx = this.ctx!, kit = lane.kit ?? this.kit, { drum } = soundFor(kit, lane), s = this.loaded.get(kit)?.[drum];
     if (!s) return;
-    const group = chokeGroup(drum), before = this.last.get(group);
+    // Hats cut each other off across machines. Other drums only cut off the same sound.
+    const choke = chokeGroup(drum), group = choke === 'hat' ? choke : kit + choke, before = this.last.get(group);
     if (before && before.time < time - 0.001) before.gain.gain.setTargetAtTime(0, time, 0.004);
     const source = new AudioBufferSourceNode(ctx, { buffer: s.buffer }), gain = new GainNode(ctx, { gain: s.scale * velocityGain(velocity) });
     source.connect(gain).connect(this.out);
@@ -108,7 +111,7 @@ export class Player {
     const mine = ++this.request;
     try {
       const ctx = await this.ready();
-      this.loaded = await this.load(this.kit);
+      await Promise.all([...new Set(this.pattern().lanes.map(l => l.kit ?? this.kit))].map(k => this.load(k)));
       if (mine !== this.request) return;
       this.silence();
       this.sequencer.start(ctx.currentTime + 0.06, fromTick);
@@ -135,16 +138,9 @@ export class Player {
     this.last.clear();
   }
 
-  async setKit(kit: KitId) {
-    this.kit = kit;
-    this.onChange();
-    if (!this.ctx) return;
-    try { const s = await this.load(kit); if (this.kit === kit) this.loaded = s; } catch (err) { this.onError(err instanceof Error ? err.message : String(err)); }
-  }
-
   /** One hit, to hear a lane or a new note. */
   async preview(lane: Lane, velocity = 100) {
-    try { const ctx = await this.ready(); this.loaded = await this.load(this.kit); this.hit(lane, velocity, ctx.currentTime); } catch (err) { this.onError(err instanceof Error ? err.message : String(err)); }
+    try { const ctx = await this.ready(); await this.load(lane.kit ?? this.kit); this.hit(lane, velocity, ctx.currentTime); } catch (err) { this.onError(err instanceof Error ? err.message : String(err)); }
   }
 
   /** What is heard right now, in ticks. */

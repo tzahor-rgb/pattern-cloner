@@ -18,7 +18,7 @@ The owner works from an iPhone: reply in Hebrew, code and UI text in English, ne
 - To add a style: function in `styles.ts`, entry in `STYLES` and `GENRES`, a test of what must always be true for it.
 - Plan: the owner judges Trap, Deep House and Glitch by ear first. Then Boom Bap, Drill, Lo-fi; Tech, Chicago, Afro, UK Garage; Peak Time, Minimal, Dub, Acid, Industrial techno; Deep, Brostep, Riddim dubstep; Drill'n'Bass, Ambient, Electro IDM; Jungle, Liquid, Neurofunk.
 
-## Planned: Mash (the owner's idea, meant to set the app apart; build after the owner has judged the three styles)
+## Planned: Mash (the owner's idea, meant to set the app apart; next to build. The owner has tried the three styles and gave no corrections)
 The owner picks two patterns they like, and Mash combines them in a smart way. Their examples: only the short sounds (cowbell, rimshot) of one mixed into the other; all toms of one replaced by the toms of the other; half Trap, half Dubstep.
 **The screen, as the owner described it:** like two DJ decks. Pick pattern one, go and find pattern two. Then both stand side by side, also in portrait, as small overviews and not as full grids, with a crossfader between them. Far left plays 100 % of the first, far right 100 % of the second. Moving away from an end, parts of that pattern disappear one after another and are taken over by parts of the other. In the exact middle it is an even 50/50. It is a live preview. The Mash button then fixes the result and returns to the grid with the mix.
 
@@ -26,7 +26,7 @@ Confirmed by the owner:
 - The tempo moves with the fader (140 and 122 give 131 in the middle).
 - Each pattern keeps its own drum machine, so a mix can have a 707 kick and a 909 hat, in the preview and after Mash. The machine is part of the name of the exported MIDI, as a reminder of which sound to look for in Live.
 
-How to do that: an optional `kit` per lane (pattern file too, old files stay valid), the player picks the sound per lane, and the kit buttons set it for all lanes. Names such as `Kick_707_131bpm.mid`, and `Kick 707` for tracks in the Live Set. A drum the machine does not have must not carry its name (a 909 has no cowbell). One MIDI file for the whole pattern has no room for a name per drum. This is useful without Mash and can come before it.
+Built in 0.5.0 for normal patterns: see Decisions. Mash only has to keep `kit` when it takes a lane.
 
 Proposals, not yet confirmed by the owner:
 - Parts are families: kick, snare and clap, hats, toms, short percussion, cymbals. The fader hands them over one by one, small ones first, kick and backbeat near the middle. The same position always gives the same mix.
@@ -43,6 +43,7 @@ Proposals, not yet confirmed by the owner:
 - The `.als` format is undocumented. Templates come from real sets saved by Live 10.1.15 (als-parser test files, ISC). Do not invent elements; take them from a real set.
 - iOS opens the share menu only right after a tap, so files are made before it.
 - Test kits: 808 from `tidalcycles/sounds-tr808-fischer` (CC0, checked), 707 from `fluid-music/open-drums` (its README.txt says public domain, checked). The 909 set there may not be changed or sold, so the 909 is synthesized.
+- Every lane has its own `kit` (707, 808, 909). The buttons at the bottom change all drums that are not locked; the drum's own screen changes one. A new style brings its machine for the drums it makes, and locked drums keep theirs. Exports add the machine to the name (`exportName`), except when the machine lacks the drum. It is no sound information, only the owner's reminder.
 - Player: `Sequencer` decides what sounds when and reads the pattern anew every 25 ms, so edits, kit and tempo change without a restart. It has no Web Audio in it and is tested in Node.
 - Grid: touch scrolls; only the selected note can be dragged, so nothing moves by accident. Moves are whole steps and keep the note's own shift.
 - The current pattern is in localStorage as a pattern file. Several projects come in stage 6.

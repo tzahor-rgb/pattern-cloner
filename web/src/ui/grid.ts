@@ -1,5 +1,5 @@
 import { isFree, noteAt, PPQ, TICKS_PER_BAR, type Lane, type Note, type Pattern } from '@pattern-cloner/engine';
-import { soundFor, type KitId } from '../kits/kits.ts';
+import { soundFor } from '../kits/kits.ts';
 import { $, escape } from './dom.ts';
 
 export interface Selection { lane: Lane; note: Note }
@@ -8,7 +8,6 @@ export interface GridHost {
   step(): number;
   /** Bars that fit on the screen. */
   view(): number;
-  kit(): KitId;
   select(s: Selection | null): void;
   add(lane: Lane, tick: number): void;
   openLane(lane: Lane): void;
@@ -52,8 +51,8 @@ export class Grid {
     for (let beat = 0; beat < p.bars * 4; beat += every) ruler += `<button data-tick="${beat * PPQ}" class="${beat % 4 ? '' : 'bar'}" style="left:${x(beat * PPQ)};width:${x(every * PPQ)}">${beat % 4 ? `${Math.floor(beat / 4) + 1}.${beat % 4 + 1}` : Math.floor(beat / 4) + 1}</button>`;
     this.rows.innerHTML = `<div class="ruler"><span class="corner"></span><div>${ruler}</div></div>`
       + p.lanes.map((l, i) => {
-        const { instead } = soundFor(this.host.kit(), l);
-        return `<div class="row c${i % 8}" data-lane="${i}"><button class="lane-head"><b>${escape(l.name)}</b>${instead ? `<small>≈ ${escape(instead)}</small>` : ''}</button><button class="lock" aria-label="Lock ${escape(l.name)}" aria-pressed="${this.host.isLocked(l)}"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="${this.host.isLocked(l) ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V7a4 4 0 0 1 7.5-2'}"/></svg></button><div class="cells">${l.notes.map((n, k) =>
+        const instead = l.kit && soundFor(l.kit, l).instead;
+        return `<div class="row c${i % 8}" data-lane="${i}"><button class="lane-head"><b>${escape(l.name)}</b><small${instead ? ' class="near"' : ''}>${l.kit ?? ''}${instead ? ` ≈ ${escape(instead)}` : ''}</small></button><button class="lock" aria-label="Lock ${escape(l.name)}" aria-pressed="${this.host.isLocked(l)}"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="${this.host.isLocked(l) ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V7a4 4 0 0 1 7.5-2'}"/></svg></button><div class="cells">${l.notes.map((n, k) =>
           `<i data-note="${k}" class="${n === this.selected?.note ? 'sel' : ''}${n.uncertain ? ' maybe' : ''}" style="left:${x(n.start)};width:${x(Math.min(n.length, end - n.start))};--v:${(n.velocity / 127).toFixed(3)}"><u></u></i>`).join('')}</div></div>`;
       }).join('') + '<div class="row"><button class="add-lane">+ Add drum</button></div>';
     // Only touched when something changed, so that the pictures do not flicker.

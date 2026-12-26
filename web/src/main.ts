@@ -41,6 +41,9 @@ let pattern: Work = loadPattern();
 const history = new History<Work>(200), player = new Player(() => pattern);
 player.kit = KITS.includes(settings.kit) ? settings.kit : '909';
 player.loop = settings.loop;
+/** Every drum knows its machine. New ones get the machine that was chosen last. */
+const equip = () => { for (const l of pattern.lanes) l.kit ??= player.kit; };
+equip();
 history.reset(pattern);
 
 let hint = 0;
@@ -52,6 +55,7 @@ function status(text: string) {
 
 /** After every finished change. */
 function commit() {
+  equip();
   history.mark(pattern);
   if (!savePattern(pattern)) status('This change could not be saved on the device. Export a pattern file to keep it.');
   draw();
@@ -60,7 +64,7 @@ function replace(p: Work) { grid.selected = null; pattern = p; }
 const keep = () => { saveSettings({ ...settings, kit: player.kit, loop: player.loop }); };
 
 const grid = new Grid($('#grid'), $('#rows'), {
-  pattern: () => pattern, step: () => settings.step, view: () => settings.view, kit: () => player.kit,
+  pattern: () => pattern, step: () => settings.step, view: () => settings.view,
   select(s) { select(s); if (s && !player.playing) void player.preview(s.lane, s.note.velocity); },
   add(l, start) {
     if (!isFree(l.notes, start)) return;
@@ -114,7 +118,7 @@ const addSheet = new AddSheet(d => {
   $('#grid').scrollTop = 1e6;
   if (!player.playing) void player.preview(l);
 });
-const laneSheet = new LaneSheet({ pattern: () => pattern, kit: () => player.kit, changed() { grid.selected = null; commit(); }, listen: l => void player.preview(l), remapped(from, to) {
+const laneSheet = new LaneSheet({ pattern: () => pattern, changed() { grid.selected = null; commit(); }, listen: l => void player.preview(l), remapped(from, to) {
   // The reading was right about the notes, so the report follows a corrected drum.
   const key = (l: Lane) => l.drum ?? l.name;
   for (const l of pattern.source?.read ?? []) if (key(l) === key(from)) { l.drum = to.drum; l.name = to.name; l.note = to.note; }
@@ -149,8 +153,8 @@ const styleSheet = new StyleSheet({
   choose(style) {
     const s = STYLES[style];
     if (made().style === style && pattern.made) return;
+    player.kit = s.kit;
     build({ ...made(), style, swing: s.swing, human: s.human, seed: newSeed(), variations: [] }, s.bpm);
-    void player.setKit(s.kit); keep(); draw();
   },
   change: part => build({ ...made(), ...part }),
   generate: () => fresh(), play: () => $('#play').click(),
@@ -168,7 +172,7 @@ function build(r: Recipe, bpm = pattern.made ? pattern.bpm : STYLES[r.style].bpm
 }
 const fresh = () => {
   // The first pattern of a style brings its kit. After that the choice of kit stays.
-  if (!pattern.made) void player.setKit(STYLES[made().style].kit);
+  if (!pattern.made) player.kit = STYLES[made().style].kit;
   build({ ...made(), seed: newSeed(), variations: [] });
 };
 const allLocked = () => pattern.lanes.length > 0 && lockedLanes().length === pattern.lanes.length;
@@ -216,7 +220,7 @@ function drawPlayer() {
   $('#play').classList.toggle('on', player.playing);
   const press = (b: Element, on: boolean) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); };
   press($('#loop'), player.loop);
-  document.querySelectorAll<HTMLElement>('[data-kit]').forEach(b => press(b, b.dataset.kit === player.kit));
+  document.querySelectorAll<HTMLElement>('[data-kit]').forEach(b => press(b, pattern.lanes.length ? pattern.lanes.every(l => l.kit === b.dataset.kit) : b.dataset.kit === player.kit));
 }
 
 let frame = 0;
@@ -254,7 +258,13 @@ $('#play').onclick = () => { if (player.playing) player.stop(); else void player
 $('#loop').onclick = () => { player.loop = !player.loop; keep(); drawPlayer(); };
 $('footer').addEventListener('click', e => {
   const k = (e.target as HTMLElement).closest<HTMLElement>('[data-kit]')?.dataset.kit as KitId | undefined;
-  if (k) { void player.setKit(k); keep(); draw(); }
+  if (!k) return;
+  // Locked drums keep their machine as well. So a mix is: lock the kick, tap another machine.
+  const held = lockedLanes(), stay = held.filter(l => l.kit !== k);
+  player.kit = k;
+  for (const l of pattern.lanes) if (!held.includes(l)) l.kit = k;
+  keep(); commit();
+  status(stay.length ? `Locked, so not changed: ${stay.map(l => `${l.name} ${l.kit}`).join(', ')}.` : '');
 });
 
 const slider = $<HTMLInputElement>('.velocity input');

@@ -11,7 +11,7 @@ export function randomPattern(seed: number, bars = 1 + (seed % 5)): Pattern {
   return {
     name: `Pattern ${seed}`, bpm: int(6000, 18000) / 100, bars,
     lanes: (Object.keys(DRUMS) as Drum[]).slice(0, int(1, 8)).map(drum => ({
-      name: DRUMS[drum].name, drum, note: DRUMS[drum].note,
+      name: DRUMS[drum].name, drum, note: DRUMS[drum].note, ...(int(0, 1) && { kit: (['707', '808', '909'] as const)[int(0, 2)] }),
       notes: [...new Set(Array.from({ length: int(1, 30) }, () => int(0, end - 1)))].map(start => ({ start, length: int(1, 2000), velocity: int(1, 127) })),
     })),
   };

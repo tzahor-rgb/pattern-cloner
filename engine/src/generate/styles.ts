@@ -1,4 +1,4 @@
-import type { Drum } from '../drums.ts';
+import type { Drum, Machine } from '../drums.ts';
 import type { Canvas } from './canvas.ts';
 
 export interface Style {
@@ -10,7 +10,7 @@ export interface Style {
   /** Drums that play a little late (+) or early (-) when a person plays them. */
   lean: Partial<Record<Drum, number>>;
   /** The kit that is closest to the style. */
-  kit: '707' | '808' | '909';
+  kit: Machine;
   about: string;
   draw(c: Canvas): void;
 }

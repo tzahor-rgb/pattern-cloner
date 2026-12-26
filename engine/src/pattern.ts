@@ -1,4 +1,4 @@
-import { DRUMS, type Drum } from './drums.ts';
+import { DRUMS, type Drum, type Machine } from './drums.ts';
 
 /** Ticks per beat (quarter note). Whole numbers, so that a note keeps its exact place in every file. At 120 BPM a tick is half a millisecond. */
 export const PPQ = 960;
@@ -23,6 +23,8 @@ export interface Lane {
   drum: Drum | null;
   /** MIDI note in a Drum Rack. */
   note: number;
+  /** The machine it is heard with. */
+  kit?: Machine;
   notes: Note[];
 }
 

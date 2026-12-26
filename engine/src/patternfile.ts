@@ -1,4 +1,4 @@
-import { DRUMS, type Drum } from './drums.ts';
+import { DRUMS, MACHINES, type Drum } from './drums.ts';
 import { PPQ, problems, type Note, type Pattern } from './pattern.ts';
 
 /** The pattern file is described in docs/pattern-file.md. Raise the version when older readers would misread a file. */
@@ -7,7 +7,7 @@ export const FORMAT = 'pattern-cloner', VERSION = 1;
 export const writePattern = (p: Pattern) => JSON.stringify({
   format: FORMAT, version: VERSION, name: p.name, bpm: p.bpm, timeSignature: [4, 4], bars: p.bars, ticksPerBeat: PPQ,
   lanes: p.lanes.map(l => ({
-    name: l.name, drum: l.drum, note: l.note,
+    name: l.name, drum: l.drum, note: l.note, ...(l.kit && { kit: l.kit }),
     notes: l.notes.map(({ start, length, velocity, velocityEstimated, uncertain }) => ({ start, length, velocity, ...(velocityEstimated && { velocityEstimated }), ...(uncertain && { uncertain }) })),
   })),
 }, null, 1);
@@ -24,7 +24,7 @@ export function readPattern(json: string): Pattern {
   const p: Pattern = {
     name: String(d.name ?? 'Pattern'), bpm: d.bpm, bars: d.bars,
     lanes: d.lanes.map((l: any) => ({
-      name: String(l.name ?? ''), drum: Object.hasOwn(DRUMS, l.drum ?? '') ? l.drum as Drum : null, note: l.note,
+      name: String(l.name ?? ''), drum: Object.hasOwn(DRUMS, l.drum ?? '') ? l.drum as Drum : null, note: l.note, ...(MACHINES.includes(l.kit) && { kit: l.kit }),
       notes: l.notes.map((n: any): Note => ({ start: n?.start, length: n?.length, velocity: n?.velocity, ...(n?.velocityEstimated && { velocityEstimated: true }), ...(n?.uncertain && { uncertain: String(n.uncertain) }) })),
     })),
   };
