@@ -1,0 +1,25 @@
+node_modules
+dist
+.DS_Store
+# This repository is public. Screenshots, recordings and music never belong in it.
+*.png
+*.jpg
+*.jpeg
+*.heic
+*.heif
+*.webp
+*.gif
+*.mov
+*.mp4
+*.m4v
+*.m4a
+*.mp3
+*.aif
+*.aiff
+*.wav
+*.als
+*.zip
+/private
+# The app's own icons and test sounds.
+!web/public/*.png
+!web/public/kits/**/*.wav

@@ -1,0 +1,21 @@
+{
+  "name": "pattern-cloner-repo",
+  "private": true,
+  "type": "module",
+  "workspaces": ["engine", "packages/*", "web"],
+  "scripts": {
+    "dev": "npm run dev -w web",
+    "check": "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
+    "test": "vitest run",
+    "build": "npm run check && npm run build -w web",
+    "build:engine": "vite build --config engine/vite.config.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "ableton-als": "0.5.2",
+    "midi-file": "^1.2.4",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
