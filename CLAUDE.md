@@ -16,24 +16,18 @@ The owner works from an iPhone: reply in Hebrew, code and UI text in English, ne
 - `variation` takes about a quarter of the half bars from another pattern of the same style, from the notes as they are now. Locked drums (`locked` in `Work`) are never touched.
 - `made` (the recipe) and `locked` stay in localStorage and are not in the pattern file.
 - To add a style: function in `styles.ts`, entry in `STYLES` and `GENRES`, a test of what must always be true for it.
-- Plan: the owner judges Trap, Deep House and Glitch by ear first. Then Boom Bap, Drill, Lo-fi; Tech, Chicago, Afro, UK Garage; Peak Time, Minimal, Dub, Acid, Industrial techno; Deep, Brostep, Riddim dubstep; Drill'n'Bass, Ambient, Electro IDM; Jungle, Liquid, Neurofunk.
+- Plan: the owner judges Trap, Deep House and Glitch by ear first. Dubstep comes first (the owner mentioned it), then Boom Bap, Drill, Lo-fi; Tech, Chicago, Afro, UK Garage; Peak Time, Minimal, Dub, Acid, Industrial techno; Deep, Brostep, Riddim dubstep; Drill'n'Bass, Ambient, Electro IDM; Jungle, Liquid, Neurofunk.
 
-## Planned: Mash (the owner's idea, meant to set the app apart; next to build. The owner has tried the three styles and gave no corrections)
-The owner picks two patterns they like, and Mash combines them in a smart way. Their examples: only the short sounds (cowbell, rimshot) of one mixed into the other; all toms of one replaced by the toms of the other; half Trap, half Dubstep.
-**The screen, as the owner described it:** like two DJ decks. Pick pattern one, go and find pattern two. Then both stand side by side, also in portrait, as small overviews and not as full grids, with a crossfader between them. Far left plays 100 % of the first, far right 100 % of the second. Moving away from an end, parts of that pattern disappear one after another and are taken over by parts of the other. In the exact middle it is an even 50/50. It is a live preview. The Mash button then fixes the result and returns to the grid with the mix.
-
-Confirmed by the owner:
-- The tempo moves with the fader (140 and 122 give 131 in the middle).
-- Each pattern keeps its own drum machine, so a mix can have a 707 kick and a 909 hat, in the preview and after Mash. The machine is part of the name of the exported MIDI, as a reminder of which sound to look for in Live.
-
-Built in 0.5.0 for normal patterns: see Decisions. Mash only has to keep `kit` when it takes a lane.
-
-Proposals, not yet confirmed by the owner:
-- Parts are families: kick, snare and clap, hats, toms, short percussion, cymbals. The fader hands them over one by one, small ones first, kick and backbeat near the middle. The same position always gives the same mix.
-- A tap on a part pins it to one side, whatever the fader does. A shuffle button changes the order of the handover.
-- Swing glides with the fader too. The shorter pattern repeats. Hits that collide are thinned out, and there is one clear backbeat at every position.
-- The second pattern can be the current one, a new one from Generate, or a saved favorite, so favorites help but are not required.
-- The result is a normal pattern: edit, lock, undo, export.
+## Mash (`engine/src/mash.ts`, `web/src/ui/mashsheet.ts`; the owner's idea, meant to set the app apart)
+Two patterns side by side like DJ decks, a crossfader between them. Far left is exactly the first, far right exactly the second, the middle is an even split. It is a live preview; the Mash button puts the mix in the grid as a normal pattern.
+- What the owner asked for: small overviews and not full grids, also in portrait; parts leave one by one; tempo moves with the fader; every part keeps its own drum machine; taking only the short sounds or only the toms from one pattern (that is what tapping a part is for).
+- Flow: Mash on the main screen holds the current pattern as A. Find another, Mash again opens the decks. Change on a deck goes back to the grid with that one. The state is in localStorage, because the search can take a while.
+- `handover` gives each part its place on the fader. In the middle both patterns have the same number of parts that sound. With an odd number one part is shared, and they take turns bar by bar. Small sounds go first, kick and snare near the middle; snare is shared only when nothing else can be. Shuffle is another `seed`.
+- Swing is measured from the notes (`swingOf`), not taken from the recipe, because notes can be edited. At the ends nothing is recalculated.
+- Hits that collide across patterns give way (`YIELD`); the number is shown on the screen.
+- A mix can have two lanes of one drum with different machines. Code that finds a lane by its drum must expect that.
+- After a mash, Generate and Variation go on in the style of the louder side.
+- Ideas for later: a list of favorites to pick decks from.
 
 ## Decisions
 - Time is whole ticks, 960 per beat, never rounded to the grid. Quantize is only ever an explicit action.

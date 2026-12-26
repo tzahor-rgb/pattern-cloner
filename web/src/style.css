@@ -69,8 +69,9 @@ header button, #tools > button { min-width: 0; padding: 0 6px; }
 #strip img { position: absolute; top: 0; height: 100%; object-fit: fill; }
 #playhead { position: absolute; z-index: 4; top: 0; bottom: 0; left: var(--head); width: 2px; background: #fff; pointer-events: none; will-change: transform; }
 
-#doubts { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px var(--right) 0 var(--left); border-top: 1px solid var(--line); font-size: 14px; color: var(--accent); }
-#doubts button { min-width: 96px; }
+#doubts, #held { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px var(--right) 0 var(--left); border-top: 1px solid var(--line); font-size: 14px; color: var(--accent); }
+#doubts button, #held button { min-width: 96px; flex: none; }
+#held { line-height: 1.25; } #held button { font-size: 15px; }
 #doubts + #note { border-top: 0; }
 
 #note { padding: 6px var(--right) 0 var(--left); border-top: 1px solid var(--line); }
@@ -155,14 +156,38 @@ main { flex: 1; min-height: 0; overscroll-behavior: contain; }
 .status, #status { font-size: 14px; color: var(--accent); }
 .status:not(:empty), #status:not(:empty) { margin-bottom: 6px; }
 
+/* Two decks and a crossfader. */
+.decks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.deck { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 9px 10px; min-width: 0; }
+.deck h3 { display: flex; gap: 7px; align-items: baseline; font-size: 16px; } .deck h3 i { font-style: normal; color: var(--accent); }
+.deck h3 b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deck div { display: flex; gap: 6px; margin-top: 7px; } .deck div button { flex: 1; min-width: 0; min-height: 44px; padding: 0; font-size: 14px; }
+.sheet-body:has(.decks) { gap: 9px; padding-top: 9px; grid-template-rows: auto auto 1fr auto; align-content: stretch; }
+.parts { display: grid; gap: 3px; }
+.part { display: grid; grid-template-columns: 1fr 78px 1fr; align-items: stretch; min-height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; overflow: hidden; }
+.mini { position: relative; overflow: hidden; border-radius: 6px; background: linear-gradient(90deg, #4a535c 1px, transparent 1px) 0 0 / calc(100% / var(--bars)) 100%, #1b1f23; transition: opacity .12s; }
+.mini i { position: absolute; min-width: 2px; border: solid transparent; border-width: 4px 0; background: var(--c) padding-box; border-radius: 1px; }
+.mini u { position: absolute; top: 0; bottom: 0; width: 1.5px; background: #fff; }
+.part[data-side=a] .mini.b, .part[data-side=b] .mini.a { opacity: .22; }
+.who { align-self: center; line-height: 1.2; } .who b, .who small { display: block; font-size: 13px; } .who small { font-size: 12px; }
+.pinned .who { margin: 0 4px; padding: 4px 0; border-radius: 7px; outline: 1.5px solid var(--accent); } .pinned .who small { color: var(--accent); }
+.mix .now { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; } .mix .now b { color: var(--text); font-size: 15px; }
+.fader { display: grid; grid-template-columns: 18px 1fr 18px; gap: 8px; align-items: center; text-align: center; font-size: 18px; }
+.fader input { height: 58px; background: linear-gradient(var(--dim), var(--dim)) 50% 50% / 2px 26px no-repeat; }
+.fader input::-webkit-slider-thumb { width: 38px; height: 46px; margin-top: -20px; border-radius: 9px; background: linear-gradient(90deg, transparent 17px, var(--bg) 17px 21px, transparent 21px), var(--text); }
+.actions.mix div { grid-template-columns: 1fr 1fr 1.3fr; }
+.mix .play.on { background: #22262b; border-color: var(--accent); color: var(--accent); }
+
 footer { padding: 8px var(--right) calc(env(safe-area-inset-bottom) + 8px) var(--left); }
 footer div { display: grid; gap: 6px; }
 #transport { grid-template-columns: 1.7fr 52px 1fr 1fr 1fr; }
-#make { grid-template-columns: 1.15fr 1fr 1.25fr; margin-bottom: 6px; }
+#make { grid-template-columns: 1.05fr 1fr 1.1fr .8fr; margin-bottom: 6px; }
+#make button { font-size: 15px; } #mash.waiting { border-color: var(--accent); color: var(--accent); }
 #style { padding: 0 10px; text-align: left; background: var(--card); overflow: hidden; }
 #style small, #style b { display: block; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #style b::after { content: " ▾"; color: var(--dim); }
-#generate { background: var(--accent); border-color: var(--accent); color: var(--on); font-size: 17px; }
+#generate { background: var(--accent); border-color: var(--accent); color: var(--on); }
 .sliders { display: grid; gap: 10px; } .sliders label { display: block; }
 .sliders span { display: flex; justify-content: space-between; font-size: 15px; } .sliders output { font-weight: 600; font-variant-numeric: tabular-nums; }
 .sliders input { height: 40px; } .sliders label > small { display: flex; justify-content: space-between; } .sliders i { font-style: normal; }
@@ -180,8 +205,9 @@ footer button { min-height: 56px; min-width: 0; padding: 0; font-weight: 600; }
   .tempo input { min-height: 40px; }
   main, #note, footer { grid-column: 1 / -1; }
   #grid.pictured { --strip: 84px; }
+  .actions.mix { display: grid; grid-template-columns: 1.2fr 1fr; gap: 0 14px; padding-top: 4px; padding-bottom: calc(env(safe-area-inset-bottom) + 4px); align-items: center; } .mix .now { grid-column: 1 / -1; } .fader input { height: 50px; } .actions.mix button { min-height: 46px; padding: 0 4px; }
   .viewer { position: static; height: 62dvh; min-height: 160px; }
-  #doubts { grid-column: 1 / -1; padding-top: 3px; } #doubts button { min-height: 40px; }
+  #doubts, #held { grid-column: 1 / -1; padding-top: 3px; } #doubts button, #held button { min-height: 40px; }
   #grid { --row: 38px; --head: 124px; padding-left: 0; margin-left: env(safe-area-inset-left); margin-right: env(safe-area-inset-right); }
   #note:not([hidden]) { display: grid; grid-template-columns: 1fr 1.3fr; gap: 0 12px; padding-top: 3px; }
   .doubt { grid-column: 1 / -1; }
