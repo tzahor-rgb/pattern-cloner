@@ -18,6 +18,12 @@ The owner works from an iPhone: reply in Hebrew, code and UI text in English, ne
 - To add a style: function in `styles.ts`, entry in `STYLES` and `GENRES`, a test of what must always be true for it.
 - Plan: the owner judges Trap, Deep House and Glitch by ear first. Then Boom Bap, Drill, Lo-fi; Tech, Chicago, Afro, UK Garage; Peak Time, Minimal, Dub, Acid, Industrial techno; Deep, Brostep, Riddim dubstep; Drill'n'Bass, Ambient, Electro IDM; Jungle, Liquid, Neurofunk.
 
+## Planned: Mash (the owner's idea, meant to set the app apart; build after the owner has judged the three styles)
+The owner picks two patterns they like, and Mash combines them in a smart way. Their examples: only the short sounds (cowbell, rimshot) of one mixed into the other; all toms of one replaced by the toms of the other; half Trap, half Dubstep.
+- Needs first: a list of saved patterns (favorites) to pick A and B from.
+- Proposal, not yet confirmed: per family (kick, snare and clap, hats, toms, short percussion, cymbals) choose A, B, both or none; one button proposes a combination; result is a normal pattern that can be edited, locked and undone.
+- "Smart" means: repeat the shorter one, one tempo and one swing for all, thin out hits that collide, keep one clear backbeat.
+
 ## Decisions
 - Time is whole ticks, 960 per beat, never rounded to the grid. Quantize is only ever an explicit action.
 - Always 4/4. One MIDI file = format 0, one track, end-of-track at the full length. All parts of an export have equal length.
