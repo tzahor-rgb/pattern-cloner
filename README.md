@@ -4,7 +4,7 @@ Copies drum patterns from a screenshot or a screen recording to MIDI, for Ableto
 
 **App:** https://tzahor-rgb.github.io/pattern-cloner/
 
-Status: stage 1 of 6, export of a fixed test pattern.
+Status: stage 2 of 6. Patterns can be entered by hand, heard with a 707, 808 or 909 kit, and exported. Recognition comes next.
 
 | Folder | What |
 |---|---|
@@ -21,6 +21,9 @@ Status: stage 1 of 6, export of a fixed test pattern.
 | Component | Use | License |
 |---|---|---|
 | als-parser 1.2.0 test sets, by Shresth Agrawal | Templates for the Live Set (shipped, personal data and instruments removed) | ISC |
+| TR-808 samples by Michael Fischer, from [sounds-tr808-fischer](https://github.com/tidalcycles/sounds-tr808-fischer) | Test kit (shipped, never exported) | CC0 1.0 |
+| TR-707 samples by Francois Dion, from [open-drums](https://github.com/fluid-music/open-drums) | Test kit (shipped, never exported) | Public domain, by their README.txt |
+| 909 kit | Synthesized by this app | No third-party material |
 | ableton-als, midi-file | Check exported files (tests only) | MIT |
 | Vite, Vitest, @types/node | Build and tests only | MIT |
 | TypeScript | Build only | Apache-2.0 |

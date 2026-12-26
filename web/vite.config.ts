@@ -1,5 +1,5 @@
 import { execSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
 const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8'));
@@ -11,7 +11,8 @@ const offline = (): Plugin => ({
   name: 'offline',
   apply: 'build',
   generateBundle(_, bundle) {
-    const files = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png',
+    const files = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './licenses.txt',
+      ...['707', '808'].flatMap(k => readdirSync(new URL(`public/kits/${k}`, import.meta.url)).map(f => `./kits/${k}/${f}`)),
       ...Object.keys(bundle).filter(f => f !== 'index.html' && !f.endsWith('.map')).map(f => './' + f)];
     const source = readFileSync(new URL('src/sw.js', import.meta.url), 'utf8')
       .replace('__VERSION__', `${version}-${commit}`).replace('__FILES__', JSON.stringify(files));

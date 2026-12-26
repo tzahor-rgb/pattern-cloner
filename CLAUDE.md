@@ -16,8 +16,12 @@ The owner works from an iPhone: reply in Hebrew, code and UI text in English, ne
 - The `.als` format is undocumented. Templates come from real sets saved by Live 10.1.15 (als-parser test files, ISC). Do not invent elements; take them from a real set.
 - iOS opens the share menu only right after a tap, so files are made before it.
 - Test kits: 808 from `tidalcycles/sounds-tr808-fischer` (CC0, checked), 707 from `fluid-music/open-drums` (its README.txt says public domain, checked). The 909 set there may not be changed or sold, so the 909 is synthesized.
+- Player: `Sequencer` decides what sounds when and reads the pattern anew every 25 ms, so edits, kit and tempo change without a restart. It has no Web Audio in it and is tested in Node.
+- Grid: touch scrolls; only the selected note can be dragged, so nothing moves by accident. Moves are whole steps and keep the note's own shift.
+- The current pattern is in localStorage as a pattern file. Several projects come in stage 6.
+- Pages deploys from the `gh-pages` branch.
 - The repository is public: never commit the owner's screenshots, recordings or sets. Test images are generated.
 
 ## Stages (stop after each for the owner's test)
-1. Export (built, waiting for the test in Live) 2. Editable grid and test kits, also the check of long recordings on the iPhone 3. Ableton piano roll 4. Screen recordings 5. Step sequencers, FL Studio, Logic 6. Projects, backup, polish.
+1. Export (done, owner confirmed all three kinds in Live) 2. Editable grid and test kits (built, waiting for the test on iPhone; also the owner's results of the recording check) 3. Ableton piano roll 4. Screen recordings 5. Step sequencers, FL Studio, Logic 6. Projects, backup, polish.
 Never say that something works on iPhone or in Live before the owner confirms it.

@@ -1,106 +1,194 @@
-import { demoPattern, fileStem, FILLS, MAX_BPM, MIN_BPM } from '@pattern-cloner/engine';
-import { exportFiles, zipFile, type ExportChoice, type ExportResult } from './lib/exports.ts';
-import { $, escape, fmt } from './ui/dom.ts';
-import { previewHtml } from './ui/preview.ts';
+import { demoPattern, double, isFree, lane, quantize, readPattern, setBars, TICKS_PER_BAR, type Pattern } from '@pattern-cloner/engine';
+import { Player } from './audio/player.ts';
+import { KITS, type KitId } from './kits/kits.ts';
+import { History } from './lib/history.ts';
+import { loadPattern, loadSettings, savePattern, saveSettings } from './lib/store.ts';
+import { $, escape } from './ui/dom.ts';
+import { ExportSheet } from './ui/exportsheet.ts';
+import { Grid, type Selection } from './ui/grid.ts';
+import { RecordingCheck } from './ui/recordingcheck.ts';
+import { AddSheet, GridSheet, LaneSheet, PatternSheet, STEPS } from './ui/sheets.ts';
+import { tempo, tempoHtml } from './ui/tempo.ts';
 import './style.css';
 
 declare const __APP_VERSION__: string;
 
-const pattern = demoPattern();
-const choice: ExportChoice = { separate: true, whole: true, live: true, json: false, separateNote: 'c3', liveTracks: 'drums', fill: null };
-
-const seg = (key: string, items: [string, string][]) => `<div class="seg" data-key="${key}">${items.map(([v, t]) => `<button data-value="${v}">${t}</button>`).join('')}</div>`;
 $('#app').innerHTML = `
-  <header><h1>Pattern Cloner</h1><small>${escape(__APP_VERSION__)}</small></header>
-  <main>
-    <section><h2>Test pattern, ${pattern.bars} bars</h2><div class="preview">${previewHtml(pattern)}</div></section>
-    <section><h2>Tempo</h2><div class="tempo"><button id="slower" aria-label="Slower">−</button><label><input id="bpm" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="BPM"><span>BPM</span></label><button id="faster" aria-label="Faster">+</button></div></section>
-    <section><h2>Length in bars</h2>${seg('fill', [['', `As is (${pattern.bars})`], ...FILLS.map(n => [String(n), String(n)] as [string, string])])}</section>
-    <section><h2>Files</h2><div class="kinds">
-      <button data-kind="separate"><b>Separate MIDI</b><span>One file per drum</span></button>
-      <button data-kind="whole"><b>One MIDI file</b><span>Kick on C1, for a Drum Rack</span></button>
-      <button data-kind="live"><b>Ableton Live Set</b><span>.als with MIDI clips only</span></button>
-      <button data-kind="json"><b>Pattern file</b><span>JSON, for Pattern Cloner</span></button></div></section>
-    <section data-for="note"><h2>Note of separate drums</h2>${seg('separateNote', [['c3', 'C3 (Simpler)'], ['rack', 'Drum Rack note']])}</section>
-    <section data-for="live"><h2>Tracks in the Live Set</h2>${seg('liveTracks', [['drums', 'One per drum'], ['one', 'Whole pattern on one']])}</section>
-    <section><h2 id="count"></h2><p id="remarks" class="remarks"></p><div id="files"></div></section>
-  </main>
-  <footer><p id="status" role="status"></p><div><button id="share">Share</button><button id="zip">Share as ZIP</button></div></footer>`;
+  <header>
+    <button id="menu"><span></span></button>
+    <button id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button id="redo" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 5 5 5-5 5M20 10H10a6 6 0 0 0 0 12h3"/></svg></button>
+    <button id="export">Export</button>
+  </header>
+  <div id="tools">${tempoHtml}<button id="step"></button><button id="out" aria-label="Show more bars"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6"/></svg></button><button id="in" aria-label="Show fewer bars"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6M10 7v6"/></svg></button></div>
+  <main id="grid"><div id="stage"><div id="rows"></div><div id="playhead" hidden></div></div></main>
+  <div id="note" hidden>
+    <p class="doubt"><span></span><button class="keep">It is right</button></p>
+    <div class="velocity"><span>Velocity</span><input type="range" min="1" max="127" aria-label="Velocity"><output></output></div>
+    <div class="edit">
+      <button data-nudge="-10" aria-label="Earlier">◂</button><span class="at"></span><button data-nudge="10" aria-label="Later">▸</button>
+      <button data-length="-1">Shorter</button><button data-length="1">Longer</button><button class="delete danger">Delete</button></div>
+  </div>
+  <footer><p id="status" role="status"></p><div>
+    <button id="play">Play</button><button id="loop" aria-label="Loop"><svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button>
+    ${KITS.map(k => `<button data-kit="${k}">${k}</button>`).join('')}</div></footer>`;
 
-let ready: ExportResult & { zip: File } | null = null, turn = 0;
-const status = (text: string) => { $('#status').textContent = text; };
+const settings = loadSettings({ kit: '909', loop: true, step: 240, view: innerWidth > innerHeight ? 2 : 1 });
+let pattern: Pattern = loadPattern();
+const history = new History<Pattern>(200), player = new Player(() => pattern);
+player.kit = KITS.includes(settings.kit) ? settings.kit : '909';
+player.loop = settings.loop;
+history.reset(pattern);
 
-/** iOS opens its share menu only right after a tap, so the files are made ahead of it. */
-async function refresh() {
-  const mine = ++turn;
-  ready = null;
-  draw();
-  try {
-    const result = await exportFiles(pattern, choice);
-    const zip = await zipFile(result.files, `${fileStem(pattern.name, pattern.bpm)}.zip`);
-    if (mine !== turn) return;
-    ready = { ...result, zip };
-    status('');
-  } catch (err) {
-    if (mine === turn) status(`The files could not be made: ${err instanceof Error ? err.message : err}`);
-  }
+let hint = 0;
+function status(text: string) {
+  $('#status').textContent = text;
+  clearTimeout(hint);
+  if (text) hint = window.setTimeout(() => status(''), 6000);
+}
+
+/** After every finished change. */
+function commit() {
+  history.mark(pattern);
+  if (!savePattern(pattern)) status('This change could not be saved on the device. Export a pattern file to keep it.');
   draw();
 }
+function replace(p: Pattern) { grid.selected = null; pattern = p; }
+const keep = () => { saveSettings({ ...settings, kit: player.kit, loop: player.loop }); };
+
+const grid = new Grid($('#grid'), $('#rows'), {
+  pattern: () => pattern, step: () => settings.step, view: () => settings.view, kit: () => player.kit,
+  select(s) { select(s); if (s && !player.playing) void player.preview(s.lane, s.note.velocity); },
+  add(l, start) {
+    if (!isFree(l.notes, start)) return;
+    const note = { start, length: settings.step, velocity: 100 };
+    l.notes.push(note);
+    grid.selected = { lane: l, note };
+    commit();
+    if (!player.playing) void player.preview(l, note.velocity);
+  },
+  openLane: l => laneSheet.open(l),
+  addLane: () => addSheet.open(),
+  playFrom: tick => void player.play(tick),
+  dragged(s, done) { delete s.note.uncertain; if (done) commit(); else draw(); },
+});
+function select(s: Selection | null) {
+  grid.selected = s;
+  draw();
+  if (s) $('.sel', $('#rows'))?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+const addSheet = new AddSheet(d => {
+  const l = lane(d, []), same = pattern.lanes.filter(x => x.drum === d).length;
+  if (same) l.name += ` ${same + 1}`;
+  pattern.lanes.push(l);
+  commit();
+  $('#grid').scrollTop = 1e6;
+  if (!player.playing) void player.preview(l);
+});
+const laneSheet = new LaneSheet({ pattern: () => pattern, kit: () => player.kit, changed() { grid.selected = null; commit(); }, listen: l => void player.preview(l) });
+const gridSheet = new GridSheet(() => settings.step, s => { settings.step = s; keep(); draw(); }, strength => {
+  grid.selected = null;
+  const r = quantize(pattern, settings.step, strength);
+  commit();
+  return [r.moved ? `${r.moved} notes moved.` : 'All notes were on the grid already.', r.joined && `${r.joined} landed on another note and were joined with it.`, r.wrapped && `${r.wrapped} moved from the end to the start of the loop.`].filter(Boolean).join(' ');
+});
+const check = new RecordingCheck();
+const patternSheet = new PatternSheet({
+  pattern: () => pattern,
+  rename(name) { pattern.name = name; commit(); },
+  bars(n) { grid.selected = null; const gone = setBars(pattern, n); commit(); return gone ? `${gone} ${gone === 1 ? 'note' : 'notes'} after the end removed. Undo brings them back.` : ''; },
+  double() { double(pattern); commit(); },
+  fresh(demo) { player.stop(); replace(demo ? demoPattern() : { name: 'Pattern', bpm: pattern.bpm, bars: 2, lanes: (['kick', 'snare', 'clap', 'closedHat', 'openHat'] as const).map(d => lane(d, [])) }); commit(); },
+  async open(f) { const p = readPattern(await f.text()); player.stop(); replace(p); commit(); },
+  check: () => check.open(),
+}, __APP_VERSION__);
+const setBpm = (bpm: number) => { pattern.bpm = bpm; commit(); };
+const showTempo = tempo($('#tools'), () => pattern.bpm, setBpm);
+const exportSheet = new ExportSheet(() => pattern, setBpm);
+
+const VIEWS = [0.5, 1, 2, 4, 8, 16, 32, 64];
+const zoom = (by: number) => () => {
+  const now = Math.min(settings.view, pattern.bars), next = by > 0 ? VIEWS.find(v => v > now) : [...VIEWS].reverse().find(v => v < now);
+  if (next) { settings.view = Math.min(next, VIEWS.find(v => v >= pattern.bars)!); keep(); draw(); }
+};
 
 function draw() {
-  document.querySelectorAll<HTMLElement>('.seg').forEach(s => s.querySelectorAll<HTMLElement>('button').forEach(b => {
-    const on = String(choice[s.dataset.key as keyof ExportChoice] ?? '') === b.dataset.value;
-    b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
-  }));
-  document.querySelectorAll<HTMLElement>('[data-kind]').forEach(b => {
-    const on = choice[b.dataset.kind as 'live'];
-    b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
-  });
-  $('[data-for=note]').hidden = !choice.separate && !(choice.live && choice.liveTracks === 'drums');
-  $('[data-for=live]').hidden = !choice.live;
-  const n = ready?.files.length ?? 0;
-  $<HTMLButtonElement>('#share').disabled = $<HTMLButtonElement>('#zip').disabled = !n;
-  if (!ready) return;
-  $('#share').textContent = n > 1 ? `Share ${n} files` : 'Share';
-  $('#count').textContent = n ? `Ready: ${n} ${n === 1 ? 'file' : 'files'}, ${ready.bars} bars. Tap one to share only that` : 'Choose at least one kind of file';
-  $('#remarks').textContent = ready.remarks.join(' ');
-  $('#files').innerHTML = ready.files.map((f, i) => `<button data-file="${i}">${escape(f.name)}</button>`).join('');
+  $('#menu span').textContent = pattern.name;
+  $<HTMLButtonElement>('#undo').disabled = !history.canUndo;
+  $<HTMLButtonElement>('#redo').disabled = !history.canRedo;
+  $('#step').innerHTML = escape(STEPS.find(s => s[0] === settings.step)?.[1] ?? '1/16').replace(' triplet', '<small>T</small>');
+  $<HTMLButtonElement>('#in').disabled = settings.view <= VIEWS[0];
+  $<HTMLButtonElement>('#out').disabled = settings.view >= pattern.bars;
+  if (document.activeElement !== $('#tools input')) showTempo();
+  grid.draw();
+  drawNote();
+  drawPlayer();
 }
 
-async function share(files: File[]) {
-  status('');
-  if (!navigator.canShare?.({ files })) { status(files[0].type === 'application/zip' ? 'This browser cannot share files.' : 'This browser cannot share these files. Try "Share as ZIP".'); return; }
-  try {
-    await navigator.share({ files });
-  } catch (err) {
-    // Closing the share menu also ends up here.
-    if ((err as DOMException).name !== 'AbortError') status(`Sharing did not work (${(err as Error).message || (err as DOMException).name}). Try "Share as ZIP".`);
-  }
+function drawNote() {
+  const n = grid.selected?.note, box = $('#note');
+  box.hidden = !n;
+  if (!n) return;
+  $('.doubt', box).hidden = !n.uncertain;
+  $('.doubt span', box).textContent = n.uncertain ?? '';
+  $<HTMLInputElement>('.velocity input', box).value = String(n.velocity);
+  $('.velocity output', box).textContent = `${n.velocityEstimated ? '≈ ' : ''}${n.velocity}`;
+  const step = settings.step, off = n.start - Math.round(n.start / step) * step, beat = Math.floor(n.start / 960);
+  $('.at', box).innerHTML = `${Math.floor(n.start / TICKS_PER_BAR) + 1}.${beat % 4 + 1}.${Math.floor((n.start % 960) / 240) + 1}<small>${off ? `${off > 0 ? '+' : '−'}${Math.abs(off * 60000 / pattern.bpm / 960).toFixed(0)} ms` : 'on grid'}</small>`;
 }
 
-const bpmInput = $<HTMLInputElement>('#bpm');
-function setBpm(value: number) {
-  if (Number.isFinite(value)) pattern.bpm = Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(value * 100) / 100));
-  bpmInput.value = fmt(pattern.bpm);
-  void refresh();
+function drawPlayer() {
+  $('#play').textContent = player.playing ? 'Stop' : 'Play';
+  $('#play').classList.toggle('on', player.playing);
+  const press = (b: Element, on: boolean) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); };
+  press($('#loop'), player.loop);
+  document.querySelectorAll<HTMLElement>('[data-kit]').forEach(b => press(b, b.dataset.kit === player.kit));
 }
-bpmInput.onfocus = () => bpmInput.select();
-bpmInput.onchange = () => setBpm(bpmInput.value.trim() ? Number(bpmInput.value.replace(',', '.')) : NaN);
-bpmInput.onkeydown = e => { if (e.key === 'Enter') bpmInput.blur(); };
-$('#slower').onclick = () => setBpm(pattern.bpm - 1);
-$('#faster').onclick = () => setBpm(pattern.bpm + 1);
-$('main').onclick = e => {
-  const b = (e.target as HTMLElement).closest('button');
-  if (!b) return;
-  const key = b.parentElement?.dataset.key, kind = b.dataset.kind as 'live' | undefined;
-  if (b.dataset.file) void share([ready!.files[Number(b.dataset.file)]]);
-  else if (kind) { choice[kind] = !choice[kind]; void refresh(); }
-  else if (key) { Object.assign(choice, { [key]: key === 'fill' ? (b.dataset.value ? Number(b.dataset.value) : null) : b.dataset.value }); void refresh(); }
-};
-$('#share').onclick = () => void share(ready!.files);
-$('#zip').onclick = () => void share([ready!.zip]);
+
+let frame = 0;
+function follow() { grid.playhead(player.position); frame = player.playing ? requestAnimationFrame(follow) : 0; }
+player.onChange = () => { drawPlayer(); if (!frame) follow(); };
+player.onError = text => status(`No sound: ${text}. Try again.`);
+
+$('#menu').onclick = () => patternSheet.open();
+$('#export').onclick = () => { exportSheet.open(); };
+const travel = (p: Pattern | null) => { if (!p) return; replace(p); if (!savePattern(p)) status('This change could not be saved on the device.'); draw(); };
+$('#undo').onclick = () => travel(history.undo());
+$('#redo').onclick = () => travel(history.redo());
+$('#step').onclick = () => gridSheet.open();
+$('#out').onclick = zoom(1);
+$('#in').onclick = zoom(-1);
+$('#play').onclick = () => { if (player.playing) player.stop(); else void player.play(); };
+$('#loop').onclick = () => { player.loop = !player.loop; keep(); drawPlayer(); };
+$('footer').addEventListener('click', e => {
+  const k = (e.target as HTMLElement).closest<HTMLElement>('[data-kit]')?.dataset.kit as KitId | undefined;
+  if (k) { void player.setKit(k); keep(); draw(); }
+});
+
+const slider = $<HTMLInputElement>('.velocity input');
+slider.oninput = () => { const n = grid.selected?.note; if (!n) return; n.velocity = Number(slider.value); delete n.velocityEstimated; grid.draw(); drawNote(); };
+slider.onchange = () => { const s = grid.selected; if (!s) return; commit(); if (!player.playing) void player.preview(s.lane, s.note.velocity); };
+$('#note').addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('button'), s = grid.selected;
+  if (!b || !s) return;
+  const n = s.note, end = pattern.bars * TICKS_PER_BAR;
+  if (b.dataset.nudge) {
+    const to = n.start + Number(b.dataset.nudge);
+    if (to < 0 || to >= end) return status('The note is at the edge of the pattern.');
+    if (!isFree(s.lane.notes, to, n)) return status('Another note starts there.');
+    n.start = to;
+    delete n.uncertain;
+  } else if (b.dataset.length) {
+    const half = settings.step / 2;
+    n.length = Math.min(end - n.start, Math.max(half, (Math.round(n.length / half) + Number(b.dataset.length)) * half));
+  } else if (b.classList.contains('delete')) { s.lane.notes = s.lane.notes.filter(x => x !== n); grid.selected = null; } else if (b.classList.contains('keep')) delete n.uncertain;
+  commit();
+});
 
 // Safari still zooms with two fingers when the page asks it not to.
 document.addEventListener('gesturestart', e => e.preventDefault());
 if (import.meta.env.PROD) void navigator.serviceWorker?.register('./sw.js').catch(() => {});
-setBpm(pattern.bpm);
+void navigator.storage?.persist?.().catch(() => {});
+player.preload();
+draw();
