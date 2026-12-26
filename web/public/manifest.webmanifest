@@ -1,7 +1,7 @@
 {
   "name": "Pattern Cloner",
   "short_name": "Pattern Cloner",
-  "description": "Copies drum patterns from the screen to MIDI",
+  "description": "Makes drum patterns by genre and exports them as MIDI",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

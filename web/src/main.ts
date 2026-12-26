@@ -1,4 +1,4 @@
-import { compare, demoPattern, double, isFree, lane, quantize, readPattern, setBars, TICKS_PER_BAR, type Lane } from '@pattern-cloner/engine';
+import { compare, demoPattern, double, generate, isFree, lane, newSeed, quantize, readPattern, recipe, setBars, STYLES, TICKS_PER_BAR, type Lane, type Recipe, variation, GENRES } from '@pattern-cloner/engine';
 import { Player } from './audio/player.ts';
 import { KITS, type KitId } from './kits/kits.ts';
 import { History } from './lib/history.ts';
@@ -7,9 +7,8 @@ import { loadPattern, loadSettings, savePattern, saveSettings, type Work } from 
 import { $, escape } from './ui/dom.ts';
 import { ExportSheet } from './ui/exportsheet.ts';
 import { Grid, type Selection } from './ui/grid.ts';
-import { ImportSheet } from './ui/importsheet.ts';
-import { RecordingCheck } from './ui/recordingcheck.ts';
 import { AddSheet, GridSheet, LaneSheet, PatternSheet, STEPS } from './ui/sheets.ts';
+import { StyleSheet } from './ui/stylesheet.ts';
 import { tempo, tempoHtml } from './ui/tempo.ts';
 import './style.css';
 
@@ -20,7 +19,6 @@ $('#app').innerHTML = `
     <button id="menu"><span></span></button>
     <button id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3"/></svg></button>
     <button id="redo" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 5 5 5-5 5M20 10H10a6 6 0 0 0 0 12h3"/></svg></button>
-    <button id="import">Import</button>
     <button id="export">Export</button>
   </header>
   <div id="tools">${tempoHtml}<button id="step"></button><button id="out" aria-label="Show more bars"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6"/></svg></button><button id="in" aria-label="Show fewer bars"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6M10 7v6"/></svg></button></div>
@@ -33,11 +31,12 @@ $('#app').innerHTML = `
       <button data-nudge="-10" aria-label="Earlier">◂</button><span class="at"></span><button data-nudge="10" aria-label="Later">▸</button>
       <button data-length="-1">Shorter</button><button data-length="1">Longer</button><button class="delete danger">Delete</button></div>
   </div>
-  <footer><p id="status" role="status"></p><div>
+  <footer><p id="status" role="status"></p>
+    <div id="make"><button id="style"><small></small><b></b></button><button id="vary">Variation</button><button id="generate">Generate</button></div><div id="transport">
     <button id="play">Play</button><button id="loop" aria-label="Loop"><svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button>
     ${KITS.map(k => `<button data-kit="${k}">${k}</button>`).join('')}</div></footer>`;
 
-const settings = loadSettings({ kit: '909', loop: true, step: 240, view: innerWidth > innerHeight ? 2 : 1, picture: true });
+const settings = loadSettings({ kit: '909', loop: true, step: 240, view: innerWidth > innerHeight ? 2 : 1, picture: true, recipe: recipe('trap') });
 let pattern: Work = loadPattern();
 const history = new History<Work>(200), player = new Player(() => pattern);
 player.kit = KITS.includes(settings.kit) ? settings.kit : '909';
@@ -73,6 +72,13 @@ const grid = new Grid($('#grid'), $('#rows'), {
   },
   openLane: l => laneSheet.open(l),
   addLane: () => addSheet.open(),
+  isLocked: l => !!pattern.locked?.includes(keyOf(l)),
+  lock(l) {
+    const k = keyOf(l), was = pattern.locked ?? [], on = !was.includes(k);
+    pattern.locked = on ? [...was, k] : was.filter(x => x !== k);
+    commit();
+    status(on ? `${l.name} is locked. Generate and Variation leave it as it is.` : '');
+  },
   playFrom: tick => void player.play(tick),
   dragged(s, done) { delete s.note.uncertain; if (done) commit(); else draw(); },
 });
@@ -119,7 +125,6 @@ const gridSheet = new GridSheet(() => settings.step, s => { settings.step = s; k
   commit();
   return [r.moved ? `${r.moved} notes moved.` : 'All notes were on the grid already.', r.joined && `${r.joined} landed on another note and were joined with it.`, r.wrapped && `${r.wrapped} moved from the end to the start of the loop.`].filter(Boolean).join(' ');
 });
-const check = new RecordingCheck();
 const patternSheet = new PatternSheet({
   pattern: () => pattern,
   rename(name) { pattern.name = name; commit(); },
@@ -127,7 +132,6 @@ const patternSheet = new PatternSheet({
   double() { double(pattern); commit(); },
   fresh(demo) { player.stop(); replace(demo ? demoPattern() : { name: 'Pattern', bpm: pattern.bpm, bars: 2, lanes: (['kick', 'snare', 'clap', 'closedHat', 'openHat'] as const).map(d => lane(d, [])) }); commit(); },
   async open(f) { const p = readPattern(await f.text()); player.stop(); replace(p); commit(); },
-  check: () => check.open(),
   report() {
     if (!pattern.source) return null;
     const all = compare(pattern, { lanes: pattern.source.read }), sum = (f: (d: typeof all[0]) => number) => all.reduce((n, d) => n + f(d), 0), at = (t: number) => `${Math.floor(t / TICKS_PER_BAR) + 1}.${Math.floor(t / 960) % 4 + 1}.${Math.floor((t % 960) / 240) + 1}`;
@@ -140,20 +144,34 @@ const setBpm = (bpm: number) => { pattern.bpm = bpm; commit(); };
 const showTempo = tempo($('#tools'), () => pattern.bpm, setBpm);
 const exportSheet = new ExportSheet(() => pattern, setBpm);
 
-const importSheet = new ImportSheet(() => pattern, r => {
-  player.stop();
-  const old = r.pattern.lanes.length && pattern.source && (r.pattern as Work).source;
-  // Added to a pattern that came from pictures: keep those as well.
-  const read = old ? structuredClone(old.read) : [];
-  for (const l of r.read) { const same = read.find(q => q.drum === l.drum); if (same) same.notes.push(...l.notes); else read.push(l); }
-  replace({ ...r.pattern, source: { pictures: [...(old ? old.pictures : []), ...r.pictures], read } });
-  settings.step = r.step; settings.picture = true;
-  keep(); commit();
-  $('#grid').scrollLeft = 0;
-  const n = doubts().length;
-  if (r.lost) status('The picture could not be kept on this device. It is shown until you close the app.');
-  else status(n ? 'Compare with the picture. Tap Next to go through the notes marked with ?.' : 'Compare with the picture and press Play.');
+const styleSheet = new StyleSheet({
+  recipe: () => made(), playing: () => player.playing,
+  choose(style) {
+    const s = STYLES[style];
+    if (made().style === style && pattern.made) return;
+    build({ ...made(), style, swing: s.swing, human: s.human, seed: newSeed(), variations: [] }, s.bpm);
+    void player.setKit(s.kit); keep(); draw();
+  },
+  change: part => build({ ...made(), ...part }),
+  generate: () => fresh(), play: () => $('#play').click(),
 });
+/** The recipe of this pattern, or the last one used. */
+const made = (): Recipe => ({ ...(pattern.made ?? settings.recipe), bars: pattern.bars });
+const keyOf = (l: Lane) => l.drum ?? l.name;
+const lockedLanes = () => pattern.lanes.filter(l => pattern.locked?.includes(keyOf(l)));
+/** Replaces every drum that is not locked. While it plays, the new pattern takes over without a stop. */
+function build(r: Recipe, bpm = pattern.made ? pattern.bpm : STYLES[r.style].bpm) {
+  const kept = lockedLanes();
+  replace({ ...generate(r, bpm, kept), made: r, ...(kept.length && { locked: kept.map(keyOf) }) });
+  settings.recipe = r;
+  keep(); commit();
+}
+const fresh = () => {
+  // The first pattern of a style brings its kit. After that the choice of kit stays.
+  if (!pattern.made) void player.setKit(STYLES[made().style].kit);
+  build({ ...made(), seed: newSeed(), variations: [] });
+};
+const allLocked = () => pattern.lanes.length > 0 && lockedLanes().length === pattern.lanes.length;
 
 const VIEWS = [0.5, 1, 2, 4, 8, 16, 32, 64];
 const zoom = (by: number) => () => {
@@ -170,6 +188,9 @@ function draw() {
   $<HTMLButtonElement>('#out').disabled = settings.view >= pattern.bars;
   if (document.activeElement !== $('#tools input')) showTempo();
   void drawStrip();
+  $('#style small').textContent = GENRES.find(g => g.styles.includes(made().style))?.name ?? '';
+  $('#style b').textContent = STYLES[made().style].name;
+  $<HTMLButtonElement>('#vary').disabled = !pattern.lanes.some(l => l.notes.length);
   grid.draw();
   drawNote();
   drawPlayer();
@@ -200,11 +221,19 @@ function drawPlayer() {
 
 let frame = 0;
 function follow() { grid.playhead(player.position); frame = player.playing ? requestAnimationFrame(follow) : 0; }
-player.onChange = () => { drawPlayer(); if (!frame) follow(); };
+player.onChange = () => { drawPlayer(); if (styleSheet.isOpen) styleSheet.draw(); if (!frame) follow(); };
 player.onError = text => status(`No sound: ${text}. Try again.`);
 
 $('#menu').onclick = () => patternSheet.open();
-$('#import').onclick = () => { player.stop(); importSheet.open(); };
+$('#style').onclick = () => styleSheet.open();
+$('#generate').onclick = () => { if (allLocked()) status('Every drum is locked. Unlock one to change it.'); else fresh(); };
+$('#vary').onclick = () => {
+  if (allLocked()) return status('Every drum is locked. Unlock one to change it.');
+  // From the notes as they are now, so that edits by hand stay unless their half bar is replaced.
+  const r = made(), seed = newSeed(), next = variation(pattern.lanes.filter(l => !lockedLanes().includes(l)), r, seed), kept = lockedLanes();
+  replace({ ...pattern, lanes: pattern.lanes.flatMap(l => (kept.includes(l) ? [l] : next.filter(n => keyOf(n) === keyOf(l)).slice(0, 1))).concat(next.filter(n => !pattern.lanes.some(l => keyOf(l) === keyOf(n)))), made: { ...r, variations: [...r.variations, seed] } });
+  commit();
+};
 $('#strip button').onclick = () => { settings.picture = !settings.picture; keep(); draw(); };
 /** Goes to the next note that may be wrong, in the middle of the view so that the picture above it can be compared. */
 const nextDoubt = () => {

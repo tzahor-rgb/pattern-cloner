@@ -9,3 +9,5 @@ export * from './compare.ts';
 export type { Box, Picture } from './vision/image.ts';
 export * from './vision/grid.ts';
 export * from './vision/read.ts';
+export * from './generate/generate.ts';
+export { GENRES, STYLES, type Style, type StyleId } from './generate/styles.ts';

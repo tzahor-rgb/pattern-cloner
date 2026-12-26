@@ -1,12 +1,22 @@
 # Pattern Cloner
 
-Turns a screenshot or screen recording of a drum pattern into MIDI for Ableton Live 12.4. **Accurate notes are the priority.**
+Makes drum patterns by genre and style and exports them as MIDI for Ableton Live 12.4. **How it sounds to the owner decides.**
+Until 0.3.1 this was a tool that reads patterns from screenshots. The owner changed direction; recognition is paused and hidden (`engine/src/vision`, `web/src/ui/{importsheet,viewer,recordingcheck}.ts` are not in the app), but its code and tests stay.
 The owner works from an iPhone: reply in Hebrew, code and UI text in English, never ask for a Mac or a terminal except to test files in Live, and give exact taps for GitHub.
 
 ## Structure
 - `engine/`: pattern model, drums, `arrange` (repeat, split, note mapping), MIDI writer, pattern file, `vision/` (recognition from pictures), `compare`. No DOM, no Node APIs, no dependencies. `tsconfig.json` leaves the DOM types out to enforce this. Imports end in `.ts`, so Node runs the source directly.
 - `packages/live-set/`: XML of a Live Set (audio tracks, MIDI tracks, locators). **LoopSketch uses it too**: it keeps a copy in `vendor/live-set/`, made by `scripts/vendor-live-set.mjs` there from a pinned commit of this repository. Change it here only, then update the pin there and run its tests.
 - `web/`: the PWA. Plain TypeScript, no framework. `desktop/`: README only, for a later Max for Live device.
+
+## Generator (`engine/src/generate/`)
+- `styles.ts`: one function per style that says where hits go, plus tempo, swing, lean and kit. Rules are written from general genre knowledge and public tutorials (Attack, MusicRadar, Native Instruments). No loops are copied. No AI service, no network.
+- `canvas.ts`: every decision takes `chance(seed, key)`, so a slider changes only what it is about. Never use a running random stream here.
+- Bars repeat in pairs, and the last of every four may turn around. Steps are in sixteenths before swing; swing, human timing and velocity come after in `generate.ts`.
+- `variation` takes about a quarter of the half bars from another pattern of the same style, from the notes as they are now. Locked drums (`locked` in `Work`) are never touched.
+- `made` (the recipe) and `locked` stay in localStorage and are not in the pattern file.
+- To add a style: function in `styles.ts`, entry in `STYLES` and `GENRES`, a test of what must always be true for it.
+- Plan: the owner judges Trap, Deep House and Glitch by ear first. Then Boom Bap, Drill, Lo-fi; Tech, Chicago, Afro, UK Garage; Peak Time, Minimal, Dub, Acid, Industrial techno; Deep, Brostep, Riddim dubstep; Drill'n'Bass, Ambient, Electro IDM; Jungle, Liquid, Neurofunk.
 
 ## Decisions
 - Time is whole ticks, 960 per beat, never rounded to the grid. Quantize is only ever an explicit action.
@@ -27,7 +37,7 @@ The owner works from an iPhone: reply in Hebrew, code and UI text in English, ne
 - Pages deploys from the `gh-pages` branch.
 - The repository is public: never commit the owner's screenshots, recordings or sets. Test images are generated.
 
-## Stages (stop after each for the owner's test)
+## Stages of the paused recognition project (stop after each for the owner's test)
 1. Export (done, owner confirmed all three kinds in Live) 2. Editable grid and test kits (done, owner confirmed on iPhone) 3. Ableton piano roll from screenshots (built; waiting for the owner's test and two or three real screenshots with known notes) 4. Screen recordings 5. Step sequencers, FL Studio, Logic 6. Projects, backup, polish.
 
 **Paused by the owner during stage 3 (0.3.1).** Reading no longer hangs, but accuracy on real pictures is unproven: the owner found the first real result far off. That picture showed the Arrangement with the drum track folded, about 3 pixels per 1/16, so it held no readable drum notes. Next:

@@ -21,17 +21,16 @@ button svg { width: 22px; height: 22px; display: block; margin: auto; fill: none
 a { color: var(--accent); }
 
 header, #tools { display: grid; gap: 6px; padding: 0 var(--right) 6px var(--left); }
-header { grid-template-columns: 1fr 44px 44px auto auto; padding-top: calc(env(safe-area-inset-top) + 6px); }
+header { grid-template-columns: 1fr 48px 48px auto; padding-top: calc(env(safe-area-inset-top) + 6px); }
 header button, #tools > button { min-width: 0; padding: 0 6px; }
 #menu { text-align: left; background: var(--card); padding: 0 12px; font-weight: 600; overflow: hidden; }
 #menu span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #menu span::after { content: " ▾"; color: var(--dim); }
-header #import, header #export { padding: 0 10px; font-size: 15px; }
-header #import { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; }
+#export { padding: 0 14px; }
 #tools { grid-template-columns: 1fr 58px 46px 46px; }
 #step small { color: inherit; font-size: 13px; }
 
-#grid { --strip: 0px; --head: 84px; --row: 46px; padding: 0; display: block; overflow: auto; border-top: 1px solid var(--line); touch-action: pan-x pan-y; }
+#grid { --strip: 0px; --head: 112px; --lock: 32px; --row: 46px; padding: 0; display: block; overflow: auto; border-top: 1px solid var(--line); touch-action: pan-x pan-y; }
 #stage { position: relative; width: calc(var(--head) + var(--width)); min-width: 100%; }
 .ruler, .row { display: grid; grid-template-columns: var(--head) var(--width); }
 .ruler { position: sticky; top: var(--strip); z-index: 3; height: 30px; background: var(--bg); }
@@ -43,6 +42,10 @@ header #import { background: var(--text); border-color: var(--text); color: var(
 .lane-head, .add-lane { position: sticky; left: 0; z-index: 2; min-width: 0; min-height: 0; margin: 1px 0; padding: 0 4px 0 7px; border-radius: 0; border: 0; border-left: 4px solid var(--c); background: var(--card); text-align: left; overflow: hidden; }
 .lane-head b { display: block; font-size: 13px; line-height: 1.15; font-weight: 600; overflow-wrap: anywhere; max-height: 30px; overflow: hidden; }
 .lane-head small { display: block; font-size: 11px; line-height: 1.2; color: var(--accent); white-space: nowrap; }
+#rows .lane-head { width: calc(var(--head) - var(--lock)); }
+.lock { grid-area: 1 / 1; justify-self: end; position: sticky; left: calc(var(--head) - var(--lock)); z-index: 2; width: var(--lock); min-width: 0; min-height: 0; margin: 1px 0; padding: 0; border: 0; border-radius: 0; background: var(--card); color: #59636d; }
+.lock svg { width: 18px; height: 18px; } .lock[aria-pressed=true] { color: var(--accent); }
+.row .lane-head { grid-area: 1 / 1; }
 .add-lane { border-left-color: transparent; background: var(--bg); color: var(--dim); font-size: 13px; }
 .cells { position: relative; margin: 1px 0; background:
   linear-gradient(90deg, #6a747e 1px, transparent 1px) 0 0 / var(--bar) 100%,
@@ -152,7 +155,16 @@ main { flex: 1; min-height: 0; overscroll-behavior: contain; }
 .status:not(:empty), #status:not(:empty) { margin-bottom: 6px; }
 
 footer { padding: 8px var(--right) calc(env(safe-area-inset-bottom) + 8px) var(--left); }
-footer div { display: grid; grid-template-columns: 1.7fr 52px 1fr 1fr 1fr; gap: 6px; }
+footer div { display: grid; gap: 6px; }
+#transport { grid-template-columns: 1.7fr 52px 1fr 1fr 1fr; }
+#make { grid-template-columns: 1.15fr 1fr 1.25fr; margin-bottom: 6px; }
+#style { padding: 0 10px; text-align: left; background: var(--card); overflow: hidden; }
+#style small, #style b { display: block; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#style b::after { content: " ▾"; color: var(--dim); }
+#generate { background: var(--accent); border-color: var(--accent); color: var(--on); font-size: 17px; }
+.sliders { display: grid; gap: 10px; } .sliders label { display: block; }
+.sliders span { display: flex; justify-content: space-between; font-size: 15px; } .sliders output { font-weight: 600; font-variant-numeric: tabular-nums; }
+.sliders input { height: 40px; } .sliders label > small { display: flex; justify-content: space-between; } .sliders i { font-style: normal; }
 footer button { min-height: 56px; min-width: 0; padding: 0; font-weight: 600; }
 #play { background: var(--text); border-color: var(--text); color: var(--bg); font-size: 19px; }
 #play.on { background: var(--accent); border-color: var(--accent); color: var(--on); }
@@ -169,9 +181,10 @@ footer button { min-height: 56px; min-width: 0; padding: 0; font-weight: 600; }
   #grid.pictured { --strip: 84px; }
   .viewer { position: static; height: 62dvh; min-height: 160px; }
   #doubts { grid-column: 1 / -1; padding-top: 3px; } #doubts button { min-height: 40px; }
-  #grid { --row: 38px; --head: 96px; padding-left: 0; margin-left: env(safe-area-inset-left); margin-right: env(safe-area-inset-right); }
+  #grid { --row: 38px; --head: 124px; padding-left: 0; margin-left: env(safe-area-inset-left); margin-right: env(safe-area-inset-right); }
   #note:not([hidden]) { display: grid; grid-template-columns: 1fr 1.3fr; gap: 0 12px; padding-top: 3px; }
   .doubt { grid-column: 1 / -1; }
+  footer { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; } #status { grid-column: 1 / -1; } #make { margin: 0; }
   footer { padding-top: 4px; padding-bottom: calc(env(safe-area-inset-bottom) + 4px); }
   footer button { min-height: 44px; }
 }

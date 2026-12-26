@@ -1,14 +1,16 @@
 # Pattern Cloner
 
-Copies drum patterns from a screenshot or a screen recording to MIDI, for Ableton Live. Installable web app for iPhone Safari. Everything stays on the device.
+Makes drum patterns by genre and style, and exports them as MIDI for Ableton Live. Installable web app for iPhone Safari. Everything stays on the device.
 
 **App:** https://tzahor-rgb.github.io/pattern-cloner/
 
-Status: stage 3 of 6. Reads drum notes from screenshots of an Ableton Live piano roll, so far checked on generated pictures only. Patterns can be corrected next to the picture, heard with a 707, 808 or 909 kit, and exported. Screen recordings come next.
+Three styles so far: Trap, Deep House and Glitch (IDM). Generate, vary, lock drums, edit in the grid, hear with a 707, 808 or 909 kit, export. Works offline, without any AI service.
+
+The app began as a tool that reads patterns from screenshots. That part (`engine/src/vision`, `web/src/ui/importsheet.ts`) is paused and not shown.
 
 | Folder | What |
 |---|---|
-| `engine/` | Pattern model, recognition and MIDI. Runs in browsers and in Node.js |
+| `engine/` | Pattern model, generator, MIDI and the paused recognition. Runs in browsers and in Node.js |
 | `packages/live-set/` | Writes Ableton Live Sets. Shared with [LoopSketch](https://github.com/tzahor-rgb/loopsketch) |
 | `web/` | The iPhone app |
 | `desktop/` | Placeholder for a Max for Live device |
