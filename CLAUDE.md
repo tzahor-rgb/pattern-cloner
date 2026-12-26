@@ -30,6 +30,11 @@ The owner works from an iPhone: reply in Hebrew, code and UI text in English, ne
 ## Stages (stop after each for the owner's test)
 1. Export (done, owner confirmed all three kinds in Live) 2. Editable grid and test kits (done, owner confirmed on iPhone) 3. Ableton piano roll from screenshots (built; waiting for the owner's test and two or three real screenshots with known notes) 4. Screen recordings 5. Step sequencers, FL Studio, Logic 6. Projects, backup, polish.
 
+**Paused by the owner during stage 3 (0.3.1).** Reading no longer hangs, but accuracy on real pictures is unproven: the owner found the first real result far off. That picture showed the Arrangement with the drum track folded, about 3 pixels per 1/16, so it held no readable drum notes. Next:
+- Get one or two real screenshots of an open drum clip (piano roll of a Drum Rack track) with known notes, and fix what they show.
+- Warn when the picture is too small for 1/16 (`precision` above half a step).
+- `findGrid` suggests a wrong area on a full Live window with browser and Arrangement. Say clearly that it is not a piano roll, or suggest nothing.
+
 For stage 4, measured on the owner's iPhone (iOS Safari 27.2) with a 40 s recording, 67 MB, 1180x2556: opens in 0.2 s, about 120 ms per frame when seeking and 30 ms in a row, sound decodes in 0.1 s, WebCodecs for video and audio available. A recording of 3 to 5 minutes has not been measured yet.
 
 Never say that something works on iPhone or in Live before the owner confirms it.
