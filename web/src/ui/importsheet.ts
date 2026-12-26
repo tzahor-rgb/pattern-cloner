@@ -1,4 +1,4 @@
-import { DRUMS, findGrid, lane as newLane, MAX_BARS, PPQ, readNotes, snapArea, TICKS_PER_BAR, type Drum, type GridArea, type Lane, type Pattern, type Picture, type Reading } from '@pattern-cloner/engine';
+import { DRUMS, findGrid, lane as newLane, MAX_BARS, noteName, PPQ, readNotes, snapArea, TICKS_PER_BAR, type Drum, type GridArea, type Lane, type Pattern, type Picture, type Reading } from '@pattern-cloner/engine';
 import { keepPicture, type PictureRef } from '../lib/pictures.ts';
 import { $ } from './dom.ts';
 import { Sheet } from './sheet.ts';
@@ -24,7 +24,8 @@ export class ImportSheet {
   private adding = false;
   private draft: Imported | null = null;
   private reading: Reading | null = null;
-  private drums: (Drum | null)[] = [];
+  /** 'row': a drum of unknown kind, under the name of its note. Null: left out. */
+  private drums: (Drum | 'row' | null)[] = [];
   private turn = 0;
   private readonly view: Viewer;
   private readonly showTempo: () => void;
@@ -64,7 +65,7 @@ export class ImportSheet {
     this.showTempo = tempo($('[data-page=area]', r), () => this.bpm, bpm => { this.bpm = bpm; this.showTempo(); });
     files.onchange = () => { this.queue = [...files.files ?? []]; files.value = ''; this.total = this.queue.length; if (this.total) { this.begin(); void this.next(); } };
     r.addEventListener('click', e => this.click((e.target as HTMLElement).closest<HTMLElement>('button')));
-    r.addEventListener('change', e => { const s = (e.target as HTMLElement).closest<HTMLSelectElement>('select'); if (s) { this.drums[Number(s.dataset.lane)] = (s.value || null) as Drum | null; this.drawCheck(false); } });
+    r.addEventListener('change', e => { const s = (e.target as HTMLElement).closest<HTMLSelectElement>('select'); if (s) { this.drums[Number(s.dataset.lane)] = (s.value || null) as Drum | 'row' | null; this.drawCheck(false); } });
   }
   private readonly checkView: Viewer;
 
@@ -135,7 +136,8 @@ export class ImportSheet {
     this.say('Looking for the grid…');
     this.drawArea();
     await paint();
-    const g = findGrid(p);
+    let g: ReturnType<typeof findGrid> = null;
+    try { g = findGrid(p); } catch { /* the area is marked by hand */ }
     if (mine !== this.turn) return;
     this.view.area = g ? { left: g.left, right: g.right, top: g.top, bottom: g.bottom, beats: g.beats, step: g.step } : { left: p.width * 0.15, right: p.width * 0.9, top: p.height * 0.3, bottom: p.height * 0.7, beats: 8, step: 240 };
     this.view.close = !!g;
@@ -189,10 +191,13 @@ export class ImportSheet {
     status.textContent = 'Reading…';
     await paint();
     if (mine !== this.turn) return;
-    this.reading = readNotes(p, a, l && { left: a.left, right: a.right, ...l });
+    try { this.reading = readNotes(p, a, l && { left: a.left, right: a.right, ...l }); } catch (err) {
+      status.textContent = `The notes could not be read: ${err instanceof Error ? err.message : err}. Please send this text with the screenshot.`;
+      return;
+    }
     status.textContent = '';
     if (!this.reading.lanes.length) { status.textContent = this.reading.remarks[0]; return; }
-    this.drums = this.reading.lanes.map(x => x.drum);
+    this.drums = this.reading.lanes.map(x => x.drum ?? 'row');
     this.page('check');
     this.checkView.area = a; this.checkView.lane = null;
     this.drawCheck(true);
@@ -208,7 +213,7 @@ export class ImportSheet {
     $<HTMLButtonElement>('.use', r).disabled = this.drums.every(d => !d);
     if (!rows) return;
     const box = $('.found-lanes', r), names = Object.keys(DRUMS) as Drum[];
-    box.innerHTML = lanes.map((l, i) => `<div data-row="${i}"  style="--c:${COLORS[i % 8]}"><canvas></canvas><label><select data-lane="${i}" aria-label="Drum of row ${i + 1}">${names.map(d => `<option value="${d}"${d === this.drums[i] ? ' selected' : ''}>${DRUMS[d].name}</option>`).join('')}<option value="">Leave out</option></select><small>${count(l.notes.length, 'note')}</small></label></div>`).reverse().join('');
+    box.innerHTML = lanes.map((l, i) => `<div data-row="${i}"  style="--c:${COLORS[i % 8]}"><canvas></canvas><label><select data-lane="${i}" aria-label="Drum of row ${i + 1}">${names.map(d => `<option value="${d}"${d === this.drums[i] ? ' selected' : ''}>${DRUMS[d].name}</option>`).join('')}<option value="row"${this.drums[i] === 'row' ? ' selected' : ''}>Other (${noteName(l.note)})</option><option value="">Leave out</option></select><small>${count(l.notes.length, 'note')}</small></label></div>`).reverse().join('');
     // The keys at the left of the row often show the name of the drum.
     const image = this.checkView.image!, a = this.view.area!;
     box.querySelectorAll('canvas').forEach(c => {
@@ -223,7 +228,7 @@ export class ImportSheet {
     lanes.forEach((l, i) => {
       const drum = this.drums[i];
       if (!drum) return;
-      const own = (list: Lane[]) => { let x = list.find(q => q.drum === drum); if (!x) list.push(x = newLane(drum, [])); return x; };
+      const own = (list: Lane[]) => { const name = noteName(l.note); let x = list.find(q => (drum === 'row' ? !q.drum && q.name === name : q.drum === drum)); if (!x) list.push(x = drum === 'row' ? { name, drum: null, note: l.note, notes: [] } : newLane(drum, [])); return x; };
       const into = own(p.lanes), raw = own(d.read);
       for (const n of l.notes) {
         const { box: _, ...note } = n, start = this.start + note.start;

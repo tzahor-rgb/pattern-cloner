@@ -70,6 +70,24 @@ describe('generated pictures of a piano roll', () => {
     expect(v[1]).toBeLessThan(v[4]); expect(v[4]).toBeLessThan(v[0]);
     expect(r.asLanes[0].notes.every(n => n.velocityEstimated)).toBe(true);
   });
+  it('reads more rows than there are kinds of drums', () => {
+    const r = read({ ...plain, rows: 24, notes: Array.from({ length: 24 }, (_, row) => ({ row, start: (row % 16) * 240, length: 200, velocity: 100 })) });
+    expect(r.lanes).toHaveLength(24);
+    expect(r.lanes.filter(l => !l.drum).length).toBeGreaterThan(0);
+    expect(r.remarks.join()).toMatch(/24 rows are many/);
+  });
+  it('stays fast in a picture full of small things', { timeout: 30_000 }, () => {
+    const width = 2556, height = 1179, data = new Uint8ClampedArray(width * height * 4).fill(60);
+    let seed = 7;
+    const r = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let i = 0; i < 40000; i++) {
+      const x = Math.floor(r() * width), y = Math.floor(r() * height), w = 3 + Math.floor(r() * 5), h = 4 + Math.floor(r() * 10), c = r() * 255;
+      for (let yy = y; yy < Math.min(height, y + h); yy++) for (let xx = x; xx < Math.min(width, x + w); xx++) data[(yy * width + xx) * 4] = c;
+    }
+    const from = performance.now();
+    readNotes({ width, height, data }, { left: 100, right: 2500, top: 20, bottom: 1100, beats: 16, step: 240 });
+    expect(performance.now() - from).toBeLessThan(8000);
+  });
   it('finds nothing in an empty picture', () => {
     const picture = { width: 300, height: 200, data: new Uint8ClampedArray(300 * 200 * 4).fill(60) };
     expect(findGrid(picture)).toBeNull();

@@ -8,7 +8,9 @@ export interface ReadLane {
   /** Rows above the lowest lane with notes. In an unfolded piano roll these are semitones. */
   row: number;
   /** A guess from the row, never from the sound. */
-  drum: Drum;
+  drum: Drum | null;
+  /** The note this row would be if the guess is right. */
+  note: number;
   box: Box;
   notes: ReadNote[];
 }
@@ -63,9 +65,10 @@ function parts(mask: Uint8Array, w: number, h: number): Part[] {
 }
 
 /** Rows of equal height that the notes stand in. */
-function rowsOf(list: Part[], borders: number[]): { height: number; top: number } | null {
+function rowsOf(every: Part[], lines: number[]): { height: number; top: number } | null {
+  const list = some(every, 250), borders = some(lines, 250);
   if (!list.length) return null;
-  const tall = list.map(c => c.y1 - c.y0), low = Math.min(...tall);
+  const tall = list.map(c => c.y1 - c.y0), low = lowest(tall);
   // The height of one row: most areas are one, two or three rows tall.
   let h = low, best = -1;
   for (const c of new Set(tall)) {
@@ -82,26 +85,33 @@ function rowsOf(list: Part[], borders: number[]): { height: number; top: number 
   // In a blurred picture notes grow on all sides, so their middle is safer than their top. Borders between rows help where they are visible.
   const tops = list.map(c => { const n = Math.max(1, Math.round((c.y1 - c.y0) / h)); return (c.y0 + c.y1) / 2 - (n * (h + 1)) / 2; });
   let height = h + 1, top = tops[0], least = Infinity;
-  for (let q = h * 0.78; q <= h + Math.max(3, h * 0.2); q += 0.05) for (const from of new Set(tops)) {
+  const starts = some([...new Set(tops)], 25);
+  for (let q = h * 0.78; q <= h + Math.max(3, h * 0.2); q += 0.05) for (const from of starts) {
     const off = tops.map(t => (t - from) - Math.round((t - from) / q) * q), mid = median(off);
     const cost = off.reduce((s, o) => s + Math.min(4, (o - mid) ** 2), 0) / off.length + Math.abs(q - h - 1) * 0.02;
-    const lines = borders.length > 3 ? borders.reduce((s, y) => { const o = y - from - mid; return s + Math.min(4, (o - Math.round(o / q) * q) ** 2); }, 0) / borders.length : 0;
-    if (cost + lines < least) { least = cost + lines; height = q; top = from + mid; }
+    const apart = borders.length > 3 ? borders.reduce((s, y) => { const o = y - from - mid; return s + Math.min(4, (o - Math.round(o / q) * q) ** 2); }, 0) / borders.length : 0;
+    if (cost + apart < least) { least = cost + apart; height = q; top = from + mid; }
   }
   return { height, top };
 }
 
-/** Which drums sit in rows this far apart. The usual notes of a Drum Rack decide. */
-export function guessDrums(rows: number[]): Drum[] {
+/** At most `most` items, spread over the whole list. Enough for a measurement, and a busy picture stays fast. */
+const some = <T>(list: T[], most: number) => (list.length <= most ? list : Array.from({ length: most }, (_, i) => list[Math.floor((i * list.length) / most)]));
+const lowest = (list: number[]) => list.reduce((a, b) => Math.min(a, b), Infinity), highest = (list: number[]) => list.reduce((a, b) => Math.max(a, b), -Infinity);
+
+/** Which drums sit in rows this far apart. Null when there are more rows than kinds of drums. The usual notes of a Drum Rack decide. */
+export function guessDrums(rows: number[]): { drum: Drum | null; note: number }[] {
   const COMMON: Record<number, number> = { 36: 4, 37: 1.5, 38: 3, 39: 3, 42: 3.5, 46: 3, 41: 1, 43: 1, 45: 1, 47: 1, 49: 1.5, 50: 1, 51: 1.5, 40: 1, 44: 1, 48: 0.5 };
   let base = 36, best = -1;
   for (let b = 36; b <= 51; b++) { const s = rows.reduce((n, r) => n + (COMMON[b + r] ?? 0), 0) - (b === 36 ? 0 : 1); if (s > best) { best = s; base = b; } }
   const kinds = Object.keys(DRUMS) as Drum[], other: Record<number, Drum> = { 40: 'snare', 43: 'lowTom', 45: 'midTom', 48: 'highTom' }, taken = new Set<Drum>();
   return rows.map(r => {
-    const note = base + r, near = other[note] ?? kinds.reduce((a, b) => (Math.abs(DRUMS[b].note - note) < Math.abs(DRUMS[a].note - note) ? b : a));
-    const d = taken.has(near) ? kinds.filter(k => !taken.has(k)).reduce((a, b) => (Math.abs(DRUMS[b].note - note) < Math.abs(DRUMS[a].note - note) ? b : a)) : near;
+    const note = Math.min(127, base + r), near = other[note] ?? kinds.reduce((a, b) => (Math.abs(DRUMS[b].note - note) < Math.abs(DRUMS[a].note - note) ? b : a));
+    const left = kinds.filter(k => !taken.has(k));
+    if (!left.length) return { drum: null, note };
+    const d = taken.has(near) ? left.reduce((a, b) => (Math.abs(DRUMS[b].note - note) < Math.abs(DRUMS[a].note - note) ? b : a)) : near;
     taken.add(d);
-    return d;
+    return { drum: d, note };
   });
 }
 
@@ -139,7 +149,7 @@ export function readNotes(p: Picture, area: GridArea, velocityLane: Box | null =
   });
   // Read each row on its own.
   const edge = Math.max(10, 5 * noise), found: { k: number; x0: number; x1: number; y0: number; y1: number; color: Color; contrast: number; covered?: boolean; joined?: boolean }[] = [];
-  const firstRow = Math.floor((Math.min(...shapes.map(c => c.y0)) - rows.top) / rows.height + 0.4), lastRow = Math.ceil((Math.max(...shapes.map(c => c.y1)) - rows.top) / rows.height - 0.4);
+  const firstRow = Math.floor((lowest(shapes.map(c => c.y0)) - rows.top) / rows.height + 0.4), lastRow = Math.ceil((highest(shapes.map(c => c.y1)) - rows.top) / rows.height - 0.4);
   for (let k = firstRow; k < lastRow; k++) {
     const y0 = rows.top + k * rows.height, y1 = y0 + rows.height, a = Math.max(0, Math.round(y0 + rows.height * 0.22)), z = Math.min(h, Math.round(y1 - rows.height * 0.25)), n = z - a;
     if (n < 2) continue;
@@ -202,7 +212,7 @@ export function readNotes(p: Picture, area: GridArea, velocityLane: Box | null =
   if (!found.length) return nothing;
 
   // Shades: strong notes differ more from the background than soft ones.
-  const strongest = percentile(found.map(f => f.contrast), 0.95), weakest = Math.min(...found.map(f => f.contrast));
+  const strongest = percentile(found.map(f => f.contrast), 0.95), weakest = lowest(found.map(f => f.contrast));
   const shaded = weakest < strongest * 0.86;
   const used = [...new Set(found.map(f => f.k))].sort((x, y) => y - x), drums = guessDrums(used.map(k => used[0] - k));
   const shift = b.left - area.left, precision = Math.max(1.5, w / 1600) / perTick;
@@ -239,10 +249,11 @@ export function readNotes(p: Picture, area: GridArea, velocityLane: Box | null =
         box: { left: b.left + f.x0, right: b.left + f.x1, top: b.top + f.y0, bottom: b.top + f.y1 } });
     }
     const single = notes.filter((n, j) => !j || n.start !== notes[j - 1].start);
-    return { row: used[0] - k, drum: drums[i], box: { left: b.left, right: b.right, top: b.top + rows.top + k * rows.height, bottom: b.top + rows.top + (k + 1) * rows.height }, notes: single };
+    return { row: used[0] - k, ...drums[i], box: { left: b.left, right: b.right, top: b.top + rows.top + k * rows.height, bottom: b.top + rows.top + (k + 1) * rows.height }, notes: single };
   }).filter(l => l.notes.length);
   let velocity: Reading['velocity'] = shaded ? 'shade' : 'none';
   if (velocityLane && readVelocities(p, clampBox(p, velocityLane), lanes, shaded)) velocity = 'lane';
+  if (lanes.length > 16) remarks.push(`${lanes.length} rows are many for drums. Check that the area holds only the notes, without the ruler, the keys or other text.`);
   if (long) remarks.push(`${long} long ${long === 1 ? 'note' : 'notes'} may be several.`);
   if (off) remarks.push(`${off} ${off === 1 ? 'note lies' : 'notes lie'} between two grid lines. If there are many, check the number of bars and the edges of the area.`);
   if (velocity === 'none') remarks.push('Velocity is not visible, so every note has 100.');
