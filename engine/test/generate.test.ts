@@ -70,3 +70,19 @@ test('swing moves every second sixteenth, and nothing on the eighths', () => {
   const a = make('deepHouse', 5, { swing: 50, human: 0 }), b = make('deepHouse', 5, { swing: 66, human: 0 });
   a.lanes.forEach((l, i) => l.notes.forEach((n, k) => expect(b.lanes[i].notes[k].start - n.start).toBe(n.start % 480 === 240 ? 77 : 0)));
 });
+
+test('dubstep: kick on the one, backbeat on beat 3 of every bar', () => {
+  for (const [id, drum] of [['deep140', 'snare'], ['brostep', 'snare'], ['brostep', 'clap'], ['riddim', 'clap']] as const) for (const s of seeds) {
+    const p = make(id, s, { ...straight, bars: 4 }), back = p.lanes.find(l => l.drum === drum)!.notes;
+    expect(starts(p, 'kick')[0]).toBe(0);
+    for (let b = 0; b < 4; b++) expect(back.find(n => n.start === b * TICKS_PER_BAR + 1920)!.velocity).toBeGreaterThan(105);
+    // Beats 2 and 4 stay free of loud hits before the turn: that would no longer be half time.
+    expect(back.filter(n => n.start < 3 * TICKS_PER_BAR && n.velocity > 60).every(n => n.start % TICKS_PER_BAR === 1920)).toBe(true);
+  }
+});
+test('dubstep: the three styles differ in the way they should', () => {
+  const kicks = (id: StyleId) => seeds.reduce((n, s) => n + starts(make(id, s, straight), 'kick').length, 0), triplet = (id: StyleId) => seeds.filter(s => starts(make(id, s, straight), 'kick').some(t => t % 240 && t % 320 === 0)).length / seeds.length;
+  expect(kicks('deep140')).toBeLessThan(kicks('brostep'));
+  expect(triplet('riddim')).toBeGreaterThan(0.4); expect(triplet('deep140')).toBeGreaterThan(0.2);
+  for (const s of seeds) { const k = starts(make('riddim', s, { ...straight, bars: 4 }), 'kick'), bar = (b: number) => k.filter(t => Math.floor(t / TICKS_PER_BAR) === b).map(t => t % TICKS_PER_BAR); expect(bar(1)).toEqual(bar(0)); expect(bar(2)).toEqual(bar(0)); }
+});

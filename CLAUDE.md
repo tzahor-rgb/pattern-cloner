@@ -16,14 +16,16 @@ The owner works from an iPhone: reply in Hebrew, code and UI text in English, ne
 - `variation` takes about a quarter of the half bars from another pattern of the same style, from the notes as they are now. Locked drums (`locked` in `Work`) are never touched.
 - `made` (the recipe) and `locked` stay in localStorage and are not in the pattern file.
 - To add a style: function in `styles.ts`, entry in `STYLES` and `GENRES`, a test of what must always be true for it.
-- Plan: the owner judges Trap, Deep House and Glitch by ear first. Dubstep comes first (the owner mentioned it), then Boom Bap, Drill, Lo-fi; Tech, Chicago, Afro, UK Garage; Peak Time, Minimal, Dub, Acid, Industrial techno; Deep, Brostep, Riddim dubstep; Drill'n'Bass, Ambient, Electro IDM; Jungle, Liquid, Neurofunk.
+- Done: Trap, Deep House, Glitch (heard by the owner), and in 0.7.0 Deep 140, Brostep, Riddim. Next: Boom Bap, Drill, Lo-fi; Tech, Chicago, Afro, UK Garage; Peak Time, Minimal, Dub, Acid, Industrial techno; Drill'n'Bass, Ambient, Electro IDM; Jungle, Liquid, Neurofunk.
+- Dubstep: 140, kick on 1, backbeat on 3 and the triplet kick between them are in several tutorials. Hats, percussion, fills and what sets the three apart come from general knowledge.
 
-## Mash (`engine/src/mash.ts`, `web/src/ui/mashsheet.ts`; the owner's idea, meant to set the app apart)
+## Mash (`engine/src/mash.ts`, `web/src/ui/home.ts`; the owner's idea, meant to set the app apart)
 Two patterns side by side like DJ decks, a crossfader between them. Far left is exactly the first, far right exactly the second, the middle is an even split. It is a live preview; the Mash button puts the mix in the grid as a normal pattern.
 - What the owner asked for: small overviews and not full grids, also in portrait; parts leave one by one; tempo moves with the fader; every part keeps its own drum machine; taking only the short sounds or only the toms from one pattern (that is what tapping a part is for).
-- Flow: Mash on the main screen holds the current pattern as A. Find another, Mash again opens the decks. Change on a deck goes back to the grid with that one. The state is in localStorage, because the search can take a while.
+- The decks are the first screen (the owner asked for it in 0.7.0): it says which deck is empty, what to make next, and what the mix is. There are three fixed slots, `a`, `b` and `mix`; the grid always shows one of them and names it. Every slot has its own undo. Everything is one `Desk` in localStorage (`store.ts`); what 0.6 and older stored is taken over once.
+- Mash writes the slot `mix` and leaves both decks alone.
 - `handover` gives each part its place on the fader. In the middle both patterns have the same number of parts that sound. With an odd number one part is shared, and they take turns bar by bar. Small sounds go first, kick and snare near the middle; snare is shared only when nothing else can be. Shuffle is another `seed`.
-- Swing is measured from the notes (`swingOf`), not taken from the recipe, because notes can be edited. At the ends nothing is recalculated.
+- Swing is measured from the notes (`swingOf`, only in the second half of each beat, where triplets cannot look like swing), not taken from the recipe, because notes can be edited. At the ends nothing is recalculated.
 - Hits that collide across patterns give way (`YIELD`); the number is shown on the screen.
 - A mix can have two lanes of one drum with different machines. Code that finds a lane by its drum must expect that.
 - After a mash, Generate and Variation go on in the style of the louder side.
@@ -40,7 +42,7 @@ Two patterns side by side like DJ decks, a crossfader between them. Far left is 
 - Every lane has its own `kit` (707, 808, 909). The buttons at the bottom change all drums that are not locked; the drum's own screen changes one. A new style brings its machine for the drums it makes, and locked drums keep theirs. Exports add the machine to the name (`exportName`), except when the machine lacks the drum. It is no sound information, only the owner's reminder.
 - Player: `Sequencer` decides what sounds when and reads the pattern anew every 25 ms, so edits, kit and tempo change without a restart. It has no Web Audio in it and is tested in Node.
 - Grid: touch scrolls; only the selected note can be dragged, so nothing moves by accident. Moves are whole steps and keep the note's own shift.
-- The current pattern is in localStorage as a pattern file. Several projects come in stage 6.
+- Several projects come in stage 6.
 - Recognition is classical image processing on plain RGBA arrays, no model: evenly spaced lines give the grid (`findGrid`), what differs from its row's background is a note (`readNotes`). A start is put on a grid line only within the precision of the picture (about 1.5 pixels); everything else keeps its measured place.
 - `engine/test/draw.ts` draws piano rolls with known notes. Tuned on seeds 0-119, checked on unseen seeds 1000-1059 and 2000-2059: at most 0.3 % of notes missed or extra in sharp pictures, about 1 % in scaled, blurred, noisy ones. **These are drawings, not Live.** Real screenshots from the owner have the last word; how Live shades velocity is assumed, so it stays marked as an estimate.
 - Rows show how far drums are apart, not which drums they are. The first guess assumes a Drum Rack; the import screen asks to check it. BPM is always asked, never read.

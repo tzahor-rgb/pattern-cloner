@@ -52,7 +52,7 @@ export function handover(a: Pattern, b: Pattern, { pins, seed }: Pick<MashSettin
   const shared = want > 0 && want < both.length && want % 1 ? both.filter(p => p !== 'snare' || both.length === 1)[Math.min(both.length - stay - 1, both.filter(p => p !== 'snare').length - 1)] ?? both[0] : null;
   const rest = both.filter(p => p !== shared), toB = rest.slice(0, rest.length - stay), staying = rest.slice(rest.length - stay);
   // One pattern alone has too many parts: some of them leave earlier, or arrive later.
-  const surplusA = Math.min(onlyA.length, Math.max(0, -Math.ceil(want))), surplusB = Math.min(onlyB.length, Math.max(0, Math.floor(want - both.length)));
+  const surplusA = Math.min(onlyA.length, Math.max(0, -2 * want)), surplusB = Math.min(onlyB.length, Math.max(0, 2 * (want - both.length)));
   onlyA.sort(pick); onlyB.sort(pick);
   const before = [...toB, ...onlyB.slice(surplusB), ...onlyA.slice(0, surplusA)].sort(light), after = [...staying, ...onlyA.slice(surplusA), ...onlyB.slice(0, surplusB)].sort((x, y) => light(y, x));
   const at: Partial<Record<PartId, number>> = {};
@@ -65,16 +65,20 @@ export function handover(a: Pattern, b: Pattern, { pins, seed }: Pick<MashSettin
 const EIGHTH = PPQ / 2;
 /** Where the second sixteenth of an eighth usually lies, in percent. Fast rolls do not count. Straight when there is nothing to measure. */
 export function swingOf(p: Pattern): number {
-  const at: number[] = [];
+  const at: number[] = [], places = new Set<number>();
   for (const l of p.lanes) {
     const s = l.notes.map(n => n.start).sort((x, y) => x - y);
     s.forEach((t, i) => {
-      const in8 = t % EIGHTH, before = t - (s[i - 1] ?? -1e6), after = (s[i + 1] ?? 1e6) - t;
-      // Two equal short gaps are a roll or a triplet. Swung sixteenths are long, then short.
-      if (in8 > 215 && in8 < 355 && !(before < 200 && after < 200 && Math.abs(before - after) < 24)) at.push(in8);
+      const in8 = t % EIGHTH, place = Math.floor((t % TICKS_PER_BAR) / EIGHTH), before = t - (s[i - 1] ?? -1e6);
+      // Only the second half of a beat: in the first half a triplet lies where heavy swing does.
+      if (place % 2 === 0 || in8 < 216 || in8 > 354) return;
+      // A swung sixteenth comes late. Something just before it means a roll.
+      if (before < 200) return;
+      at.push(in8); places.add(place);
     });
   }
-  if (at.length < 3) return 50;
+  // A single place in the bar can be a figure of its own. Swing is everywhere.
+  if (places.size < 2 || at.length < 3) return 50;
   at.sort((x, y) => x - y);
   return at[at.length >> 1] / EIGHTH * 100;
 }

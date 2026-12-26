@@ -1,13 +1,13 @@
-import { compare, demoPattern, double, generate, isFree, lane, newSeed, quantize, readPattern, recipe, setBars, STYLES, TICKS_PER_BAR, type Lane, type Recipe, type Side, variation, writePattern, GENRES } from '@pattern-cloner/engine';
+import { compare, demoPattern, double, generate, isFree, lane, newSeed, quantize, readPattern, recipe, setBars, STYLES, TICKS_PER_BAR, type Lane, type Recipe, variation, GENRES } from '@pattern-cloner/engine';
 import { Player } from './audio/player.ts';
 import { KITS, type KitId } from './kits/kits.ts';
 import { History } from './lib/history.ts';
 import { pictureUrl, tidyPictures } from './lib/pictures.ts';
-import { emptyMash, loadMash, loadPattern, loadSettings, saveMash, savePattern, saveSettings, type Work } from './lib/store.ts';
+import { hasNotes, loadDesk, loadSettings, saveDesk, saveSettings, type Slot, type Work } from './lib/store.ts';
 import { $, escape } from './ui/dom.ts';
 import { ExportSheet } from './ui/exportsheet.ts';
 import { Grid, type Selection } from './ui/grid.ts';
-import { MashSheet } from './ui/mashsheet.ts';
+import { Home } from './ui/home.ts';
 import { AddSheet, GridSheet, LaneSheet, PatternSheet, STEPS } from './ui/sheets.ts';
 import { StyleSheet } from './ui/stylesheet.ts';
 import { tempo, tempoHtml } from './ui/tempo.ts';
@@ -17,14 +17,13 @@ declare const __APP_VERSION__: string;
 
 $('#app').innerHTML = `
   <header>
-    <button id="menu"><span></span></button>
+    <button id="menu"><i></i><span></span></button>
     <button id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3"/></svg></button>
     <button id="redo" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 5 5 5-5 5M20 10H10a6 6 0 0 0 0 12h3"/></svg></button>
     <button id="export">Export</button>
   </header>
   <div id="tools">${tempoHtml}<button id="step"></button><button id="out" aria-label="Show more bars"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6"/></svg></button><button id="in" aria-label="Show fewer bars"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6M10 7v6"/></svg></button></div>
   <main id="grid"><div id="stage"><div id="strip" hidden><button><b>Picture</b><small></small></button><div></div></div><div id="rows"></div><div id="playhead" hidden></div></div></main>
-  <div id="held" hidden><span></span><button></button></div>
   <div id="doubts" hidden><span></span><button>Next</button></div>
   <div id="note" hidden>
     <p class="doubt"><span></span><button class="keep">It is right</button><button class="next">Next</button></p>
@@ -34,19 +33,25 @@ $('#app').innerHTML = `
       <button data-length="-1">Shorter</button><button data-length="1">Longer</button><button class="delete danger">Delete</button></div>
   </div>
   <footer><p id="status" role="status"></p>
-    <div id="make"><button id="style"><small></small><b></b></button><button id="vary">Variation</button><button id="generate">Generate</button><button id="mash">Mash</button></div><div id="transport">
+    <div id="make"><button id="style"><small></small><b></b></button><button id="vary">Variation</button><button id="generate">Generate</button><button id="home">Decks</button></div><div id="transport">
     <button id="play">Play</button><button id="loop" aria-label="Loop"><svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button>
     ${KITS.map(k => `<button data-kit="${k}">${k}</button>`).join('')}</div></footer>`;
 
 const settings = loadSettings({ kit: '909', loop: true, step: 240, view: innerWidth > innerHeight ? 2 : 1, picture: true, recipe: recipe('trap') });
-let pattern: Work = loadPattern();
-const history = new History<Work>(200), player = new Player(() => (mashSheet.isOpen ? mashSheet.mashed.pattern : pattern));
+const desk = loadDesk();
+const blank = (): Work => ({ name: 'New pattern', bpm: 120, bars: 2, lanes: [] });
+/** What the grid shows. It is always the pattern in `desk.slot`. */
+let pattern: Work = desk[desk.slot] ?? blank();
+/** Every slot has its own undo. */
+const histories = { a: new History<Work>(200), b: new History<Work>(200), mix: new History<Work>(200) };
+const history = () => histories[desk.slot];
+const player: Player = new Player(() => (home.isOpen ? home.pattern : pattern));
 player.kit = KITS.includes(settings.kit) ? settings.kit : '909';
 player.loop = settings.loop;
 /** Every drum knows its machine. New ones get the machine that was chosen last. */
 const equip = () => { for (const l of pattern.lanes) l.kit ??= player.kit; };
 equip();
-history.reset(pattern);
+for (const s of ['a', 'b', 'mix'] as const) histories[s].reset(s === desk.slot ? pattern : desk[s] ?? blank());
 
 let hint = 0;
 function status(text: string) {
@@ -58,9 +63,13 @@ function status(text: string) {
 /** After every finished change. */
 function commit() {
   equip();
-  history.mark(pattern);
-  if (!savePattern(pattern)) status('This change could not be saved on the device. Export a pattern file to keep it.');
+  history().mark(pattern);
+  keepDesk();
   draw();
+}
+function keepDesk() {
+  desk[desk.slot] = pattern;
+  if (!saveDesk(desk)) status('This change could not be saved on the device. Export a pattern file to keep it.');
 }
 function replace(p: Work) { grid.selected = null; pattern = p; }
 const keep = () => { saveSettings({ ...settings, kit: player.kit, loop: player.loop }); };
@@ -179,53 +188,39 @@ const fresh = () => {
 };
 const allLocked = () => pattern.lanes.length > 0 && lockedLanes().length === pattern.lanes.length;
 
-let decks = loadMash();
-const keepDecks = () => { if (!saveMash(decks)) status('The decks could not be saved on the device.'); };
-const other = (s: Side): Side => (s === 'a' ? 'b' : 'a');
-const notesOf = (p: Work) => JSON.stringify([p.bpm, p.lanes.map(l => [l.drum, l.kit, l.notes.map(n => [n.start, n.velocity])])]);
-const mashSheet: MashSheet = new MashSheet({
-  state: () => decks, save: keepDecks, playing: () => player.playing, play: () => $('#play').click(),
-  change(side) { decks.seek = side; delete decks.result; mashSheet.close(); },
-  another(w) {
-    if (!w.made) return null;
-    const kept = w.lanes.filter(l => w.locked?.includes(keyOf(l))), r = { ...w.made, bars: w.bars, seed: newSeed(), variations: [] }, next: Work = { ...generate(r, w.bpm, kept), made: r, ...(kept.length && { locked: w.locked }) };
-    for (const l of next.lanes) l.kit ??= w.lanes.find(o => keyOf(o) === keyOf(l))?.kit ?? w.lanes[0]?.kit ?? STYLES[r.style].kit;
-    return next;
+/** Puts a pattern into a slot that may not be the open one. Undo in that slot brings back what was there. */
+function put(slot: Slot, w: Work) {
+  histories[slot].mark(w);
+  desk[slot] = w;
+  if (slot === desk.slot) replace(w);
+  keepDesk();
+}
+const home: Home = new Home({
+  desk: () => desk, save: keepDesk, playing: () => player.playing, play: () => $('#play').click(),
+  open(slot) {
+    desk.slot = slot;
+    replace(desk[slot] ?? blank());
+    if (!hasNotes(pattern)) player.stop();
+    keepDesk(); home.close(); draw();
+    $('#grid').scrollTo(0, 0);
+    if (!hasNotes(pattern) && slot !== 'mix') styleSheet.open();
   },
+  another(slot) {
+    const w = desk[slot]!, kept = w.lanes.filter(l => w.locked?.includes(keyOf(l))), r = { ...w.made!, bars: w.bars, seed: newSeed(), variations: [] }, next: Work = { ...generate(r, w.bpm, kept), made: r, ...(kept.length && { locked: w.locked }) };
+    for (const l of next.lanes) l.kit ??= w.lanes.find(o => keyOf(o) === keyOf(l))?.kit ?? w.lanes[0]?.kit ?? STYLES[r.style].kit;
+    put(slot, next);
+  },
+  clear: slot => put(slot, blank()),
+  copy: (from, to) => put(to, structuredClone(desk[from]!)),
+  undo(slot) { const w = histories[slot].undo(); if (w) { desk[slot] = w; if (slot === desk.slot) replace(w); keepDesk(); } },
   finish(m) {
-    const from = decks.x <= 0.5 ? decks.a! : decks.b!, made = from.made ?? decks.a!.made ?? decks.b!.made;
-    const p: Work = structuredClone(m.pattern);
+    const made = (desk.x <= 0.5 ? desk.a! : desk.b!).made ?? desk.a!.made ?? desk.b!.made, p: Work = structuredClone(m.pattern);
     // Generate and Variation go on in the style that is louder in the mix.
     if (made) p.made = { ...made, bars: p.bars, variations: [] };
-    replace(p); commit();
-    decks.result = writePattern(p);
-    mashSheet.close();
+    put('mix', p);
+    home.open('mix');
   },
-  closed() {
-    const deck = decks[decks.seek];
-    // The deck that is being looked for goes back to the grid, with anything that was changed on it.
-    if (!decks.result && deck && notesOf(deck) !== notesOf(pattern)) { replace(structuredClone(deck)); commit(); }
-    keepDecks(); draw();
-  },
-});
-/** The mix is in the grid and was not touched since. */
-const justMashed = () => !!decks.result && decks.result === writePattern(pattern);
-function openMash() {
-  if (!pattern.lanes.some(l => l.notes.length)) return status('This pattern is empty. Generate one first.');
-  // A finished pair is over: what is in the grid now begins a new one.
-  if (decks.result) decks = emptyMash();
-  const held = decks[other(decks.seek)];
-  if (!held) {
-    decks = { ...emptyMash(), a: structuredClone(pattern), seek: 'b' };
-    keepDecks(); draw();
-    return;
-  }
-  if (notesOf(held) === notesOf(pattern)) return status(`This is still pattern ${other(decks.seek).toUpperCase()}. Find a different one, then tap Mash.`);
-  decks[decks.seek] = structuredClone(pattern);
-  keepDecks();
-  status('');
-  mashSheet.open();
-}
+}, __APP_VERSION__);
 
 const VIEWS = [0.5, 1, 2, 4, 8, 16, 32, 64];
 const zoom = (by: number) => () => {
@@ -234,9 +229,10 @@ const zoom = (by: number) => () => {
 };
 
 function draw() {
+  $('#menu i').textContent = desk.slot === 'mix' ? 'Mix' : desk.slot.toUpperCase();
   $('#menu span').textContent = pattern.name;
-  $<HTMLButtonElement>('#undo').disabled = !history.canUndo;
-  $<HTMLButtonElement>('#redo').disabled = !history.canRedo;
+  $<HTMLButtonElement>('#undo').disabled = !history().canUndo;
+  $<HTMLButtonElement>('#redo').disabled = !history().canRedo;
   $('#step').innerHTML = escape(STEPS.find(s => s[0] === settings.step)?.[1] ?? '1/16').replace(' triplet', '<small>T</small>');
   $<HTMLButtonElement>('#in').disabled = settings.view <= VIEWS[0];
   $<HTMLButtonElement>('#out').disabled = settings.view >= pattern.bars;
@@ -248,11 +244,6 @@ function draw() {
   grid.draw();
   drawNote();
   drawPlayer();
-  const back = justMashed(), held = decks.result ? null : decks[other(decks.seek)];
-  $('#held').hidden = !back && !held;
-  $('#held span').textContent = back ? 'Mashed. Not quite right?' : held ? `${other(decks.seek).toUpperCase()}: ${held.name} is ready. Find ${decks.seek.toUpperCase()}, then tap Mash.` : '';
-  $('#held button').textContent = back ? 'Back to decks' : 'Cancel';
-  $('#mash').classList.toggle('waiting', !!held);
   const open = doubts().length;
   $('#doubts').hidden = !open || !!grid.selected?.note.uncertain;
   $('#doubts span').textContent = `${open} ${open === 1 ? 'note' : 'notes'} to check`;
@@ -279,9 +270,9 @@ function drawPlayer() {
 }
 
 let frame = 0;
-function follow() { if (mashSheet.isOpen) mashSheet.playhead(player.position); else grid.playhead(player.position); frame = player.playing ? requestAnimationFrame(follow) : 0; }
-player.onChange = () => { drawPlayer(); if (styleSheet.isOpen) styleSheet.draw(); if (mashSheet.isOpen) mashSheet.drawPlay(); if (!frame) follow(); };
-player.onError = text => status(`No sound: ${text}. Try again.`);
+function follow() { if (home.isOpen) home.playhead(player.position); else grid.playhead(player.position); frame = player.playing ? requestAnimationFrame(follow) : 0; }
+player.onChange = () => { drawPlayer(); if (styleSheet.isOpen) styleSheet.draw(); if (home.isOpen) home.drawPlay(); if (!frame) follow(); };
+player.onError = text => { status(`No sound: ${text}. Try again.`); home.say(`No sound: ${text}. Try again.`); };
 
 $('#menu').onclick = () => patternSheet.open();
 $('#style').onclick = () => styleSheet.open();
@@ -294,10 +285,7 @@ $('#vary').onclick = () => {
   replace({ ...pattern, lanes: pattern.lanes.flatMap((l, i) => (kept.includes(l) || pattern.lanes.findIndex(o => keyOf(o) === keyOf(l)) < i ? [l] : next.filter(n => keyOf(n) === keyOf(l)).slice(0, 1))).concat(next.filter(n => !pattern.lanes.some(l => keyOf(l) === keyOf(n)))), made: { ...r, variations: [...r.variations, seed] } });
   commit();
 };
-$('#mash').onclick = openMash;
-$('#held button').onclick = () => {
-  if (justMashed()) mashSheet.open(); else { decks = emptyMash(); keepDecks(); draw(); }
-};
+$('#home').onclick = () => { if (!player.playing || !home.playable()) player.stop(); home.show(); };
 $('#strip button').onclick = () => { settings.picture = !settings.picture; keep(); draw(); };
 /** Goes to the next note that may be wrong, in the middle of the view so that the picture above it can be compared. */
 const nextDoubt = () => {
@@ -308,9 +296,9 @@ const nextDoubt = () => {
 };
 $('#doubts button').onclick = nextDoubt;
 $('#export').onclick = () => { exportSheet.open(); };
-const travel = (p: Work | null) => { if (!p) return; replace(p); if (!savePattern(p)) status('This change could not be saved on the device.'); draw(); };
-$('#undo').onclick = () => travel(history.undo());
-$('#redo').onclick = () => travel(history.redo());
+const travel = (p: Work | null) => { if (!p) return; replace(p); keepDesk(); draw(); };
+$('#undo').onclick = () => travel(history().undo());
+$('#redo').onclick = () => travel(history().redo());
 $('#step').onclick = () => gridSheet.open();
 $('#out').onclick = zoom(1);
 $('#in').onclick = zoom(-1);
@@ -352,5 +340,6 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 if (import.meta.env.PROD) void navigator.serviceWorker?.register('./sw.js').catch(() => {});
 void navigator.storage?.persist?.().catch(() => {});
 player.preload();
-void tidyPictures(pattern.source?.pictures.map(q => q.id) ?? []);
+void tidyPictures((['a', 'b', 'mix'] as const).flatMap(k => desk[k]?.source?.pictures.map(q => q.id) ?? []));
 draw();
+home.show();

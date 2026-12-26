@@ -14,7 +14,7 @@ export interface Style {
   about: string;
   draw(c: Canvas): void;
 }
-export type StyleId = 'trap' | 'deepHouse' | 'glitch';
+export type StyleId = 'trap' | 'deepHouse' | 'glitch' | 'deep140' | 'brostep' | 'riddim';
 
 /** Half time: the backbeat is on beat 3, the hats carry the detail. */
 function trap(c: Canvas) {
@@ -120,13 +120,105 @@ function glitch(c: Canvas) {
   });
 }
 
+/** A third of a beat, in sixteenths. */
+const T = 4 / 3;
+
+/** Half time with a lot of air: few kicks, a heavy snare on beat 3, soft percussion that shuffles around it. */
+function deep140(c: Canvas) {
+  const { density, complexity } = c.taste, layer = c.one('layer', ['none', 'clap', 'rim'] as const);
+  // Triplets between the kick and the snare are what gives early dubstep its lurch.
+  const lurch = c.yes('lurch', 0.2 + complexity * 0.55);
+  const first = c.rhythm('kick0', lurch ? [[0, 2 * T], [0, 4 * T], [0, 2 * T, 4 * T], [0, 5 * T], [0, 4 * T, 10]] : [[0], [0, 6], [0, 3], [0, 10], [0, 3, 6], [0, 6, 10], [0, 3, 11]], 1.2 + density * 1.7);
+  const second = c.rhythm('kick1', [[0], [2], [0, 10], [0, 6], [3, 10], [0, 11], [0, 6, 10], [0, 3, 10, 13]], 1 + density * 1.9);
+  const hats = c.one('hats', [[2, 6, 10, 14], [0, 3, 6, 10, 12, 14], [2, 4, 6, 10, 14], [0, 6, 10, 13], [2, 3, 6, 10, 11, 14], [4, 6, 10, 12, 14]] as const);
+  const perc = (['rim', 'claves', 'lowConga', 'highConga', 'lowTom'] as const).filter((_, i) => c.yes(`perc${i}`, 0.3 + complexity * 0.25)).slice(0, 3), shaker = c.yes('shaker', density * 0.7);
+  c.bars(({ at, pair, turn, bar }) => {
+    c.hit('snare', at + 8, 120, 1);
+    if (layer !== 'none') c.hit(layer, at + 8, 92);
+    for (const s of pair ? second : first) c.hit('kick', at + s, s === 0 ? 120 : 98, 1.5);
+    for (const s of hats) if (!c.yes(`gap${pair}${s}`, 0.34 - density * 0.4)) c.hit('closedHat', at + s, s % 4 === 2 ? 86 : 64, 0.4);
+    for (let s = 1; s < 16; s += 2) if (c.yes(`soft${pair}${s}`, density * 0.7 - 0.2)) c.hit('closedHat', at + s, 44, 0.3);
+    // One beat of hats in triplets.
+    if (c.yes(`three${pair}`, complexity * 0.75)) { const from = c.one(`three${pair}f`, [4, 12, 12, 0]); c.roll('closedHat', at + from, 4, c.yes(`three${pair}n`, 0.7) ? 3 : 6, 78, 54); }
+    if (c.yes(`open${pair}`, 0.3 + density * 0.35)) { const s = c.one(`open${pair}s`, [10, 14, 6]); c.clear(['closedHat'], at + s, at + s + 1); c.hit('openHat', at + s, 84, 1.6); }
+    if (shaker) for (let s = 0; s < 16; s++) if (s % 4 !== 0 || density > 0.7) c.hit('maracas', at + s, [40, 34, 62, 44][s % 4], 0.4);
+    perc.forEach((d, i) => { for (const s of [1, 3, 5, 6, 7, 10, 11, 13, 14, 15]) if (c.yes(`${d}${pair}${s}`, 0.08 + density * 0.14)) c.hit(d, at + s, 48 + 34 * c.r(`${d}${pair}${s}v`), 0.5 + i * 0.2); });
+    for (const s of [7, 11, 15]) if (c.yes(`ghost${pair}${s}`, complexity * 0.32)) c.hit('snare', at + s, 34 + 14 * c.r(`gv${pair}${s}`), 0.3);
+    if (turn && c.yes(`fill${bar}`, 0.15 + complexity * 0.55)) {
+      const kind = c.one(`fill${bar}k`, [0, 1, 2]);
+      if (kind === 0) c.roll('lowTom', at + 12, 4, 3, 70, 96);
+      if (kind === 1) { c.hit('snare', at + 14, 70); c.hit('snare', at + 15, 88); }
+      if (kind === 2) c.clear(['kick', 'closedHat', 'maracas'], at + 12, at + 16);
+    }
+    if (bar === 0 && c.taste.bars >= 4) c.hit('crash', at, 78, 4);
+  });
+}
+
+/** Half time at full force: big kick, layered snare, busy hats, a fill at every turn. */
+function brostep(c: Canvas) {
+  const { density, complexity } = c.taste, ride = c.yes('ride', 0.25);
+  const kick = [c.rhythm('kick0', [[0], [0, 6], [0, 3], [0, 2, 6], [0, 3, 6], [0, 4, 6], [0, 6, 10], [0, 3, 6, 11]], 1.4 + density * 2.2),
+    c.rhythm('kick1', [[0], [0, 10], [0, 6], [0, 3, 10], [0, 6, 14], [0, 2, 6, 10], [0, 3, 10, 14], [0, 6, 10, 11, 14]], 1.5 + density * 2.4)];
+  c.bars(({ at, pair, turn, bar }) => {
+    for (const s of kick[pair]) c.hit('kick', at + s, s === 0 ? 127 : s % 2 ? 102 : 112, 1);
+    c.hit('snare', at + 8, 127, 1); c.hit('clap', at + 8, 112, 1);
+    for (let s = 0; s < 16; s++) {
+      if (s % 2 && !c.yes(`fast${pair}${s}`, density * 1.2 - 0.35)) continue;
+      if (s % 4 === 0 && c.yes(`gap${pair}${s}`, 0.5 - density * 0.5)) continue;
+      c.hit('closedHat', at + s, s % 4 === 2 ? 98 : s % 2 ? 58 : 80, 0.4);
+    }
+    if (c.yes(`opens${pair}`, 0.35 + density * 0.4)) for (const s of c.one(`opens${pair}s`, [[2, 6, 10, 14], [6, 14], [10], [2, 10]] as const)) { c.clear(['closedHat'], at + s, at + s + 1); c.hit('openHat', at + s, 94, 1); }
+    if (ride) for (const s of [0, 4, 8, 12]) c.hit('ride', at + s, s % 8 ? 74 : 88, 1);
+    for (const s of [6, 14, 4]) if (c.yes(`roll${pair}${s}`, complexity * 0.45)) c.roll('closedHat', at + s, 2, c.one(`roll${pair}${s}n`, [3, 4, 6]), 62, 104);
+    for (const s of [5, 11, 13]) if (c.yes(`ghost${pair}${s}`, complexity * 0.28)) c.hit('snare', at + s, 52, 0.4);
+    if (turn && c.yes(`fill${bar}`, 0.4 + complexity * 0.55)) {
+      const kind = c.one(`fill${bar}k`, [0, 1, 2, 3, 4]);
+      if (kind < 4) c.clear(['closedHat', 'openHat'], at + 12, at + 16);
+      if (kind === 0) for (const [i, d] of (['highTom', 'highTom', 'midTom', 'lowTom'] as const).entries()) c.hit(d, at + 12 + i, 98 + i * 6, 0.8);
+      if (kind === 1) c.roll('snare', at + 12, 4, complexity > 0.6 ? 12 : 6, 68, 122);
+      if (kind === 2) { c.clear(['kick'], at + 11, at + 16); c.roll('kick', at + 12, 4, 3, 108, 122); }
+      if (kind === 3) { c.hit('snare', at + 12, 106); c.hit('snare', at + 14, 112); c.hit('snare', at + 15, 118); }
+      if (kind === 4) c.clear([...c.lanes.keys()], at + 12, at + 16);
+    }
+    if (bar % 4 === 0) c.hit('crash', at, 108, 4);
+  });
+}
+
+/** Little, and the same again and again: the bass line does the talking. Triplets in the kick, clap on beat 3, open hats between the beats. */
+function riddim(c: Canvas) {
+  const { density, complexity } = c.taste, triplets = c.yes('triplets', 0.35 + complexity * 0.45);
+  // One figure for all bars. Only the end of a round may differ.
+  const figure = c.rhythm('kick', triplets ? [[0, 4 * T], [0, 2 * T], [0, 2 * T, 4 * T], [0, 5 * T], [0, T, 2 * T], [0, 4 * T, 10 * T], [0, 2 * T, 4 * T, 8 * T], [0, 4 * T, 8 * T, 10 * T]] : [[0], [0, 6], [0, 4], [0, 3, 6], [0, 6, 12], [0, 4, 12], [0, 6, 10, 12]], 1.4 + density * 2.2);
+  const open = c.one('open', [[2, 6, 10, 14], [2, 6, 14], [6, 14], [2, 10], [6, 10, 14]] as const), tick = c.one('tick', [0, 1, 2]), snare = c.yes('snare', 0.35), color = c.one('color', ['rim', 'cowbell', 'claves', 'tambourine'] as const);
+  const dots = [3, 5, 7, 11, 13, 15].filter(s => c.yes(`dot${s}`, density * 0.3 + complexity * 0.12));
+  c.bars(({ at, turn, bar }) => {
+    for (const s of figure) c.hit('kick', at + s, s === 0 ? 124 : 108, 1);
+    c.hit('clap', at + 8, 122, 1); if (snare) c.hit('snare', at + 8, 104, 1);
+    if (tick === 1 || density > 0.65) for (let s = 0; s < 16; s += density > 0.8 ? 1 : 2) c.hit('closedHat', at + s, s % 4 === 0 ? 78 : 58, 0.4);
+    if (tick === 2) for (let k = 0; k < 12; k++) if (k % 3 !== 1 || density > 0.4) c.hit('closedHat', at + k * T, k % 3 ? 56 : 80, 0.4);
+    for (const s of open) { c.clear(['closedHat'], at + s - 0.4, at + s + 0.9); c.hit('openHat', at + s, 90, 1); }
+    for (const s of dots) c.hit(color, at + s, 66);
+    if (turn && c.yes(`fill${bar}`, 0.25 + complexity * 0.6)) {
+      const kind = c.one(`fill${bar}k`, [0, 1, 2]);
+      if (kind === 0) { c.clear(['kick'], at + 12, at + 16); c.roll('kick', at + 12, 4, 3, 100, 120); }
+      if (kind === 1) c.roll('clap', at + 12, 4, 6, 60, 112);
+      if (kind === 2) c.clear([...c.lanes.keys()], at + 12, at + 16);
+    }
+    if (bar === 0 && c.taste.bars >= 4) c.hit('crash', at, 100, 4);
+  });
+}
+
 export const STYLES: Record<StyleId, Style> = {
   trap: { name: 'Trap', bpm: 140, swing: 50, human: 0.15, lean: { snare: 0.2, clap: 0.3 }, kit: '808', draw: trap, about: 'Half time with the snare on beat 3, eighth hats with rolls and triplets.' },
   deepHouse: { name: 'Deep House', bpm: 122, swing: 57, human: 0.35, lean: { clap: 0.6, closedHat: -0.2, highConga: 0.4, lowConga: 0.4, maracas: 0.3 }, kit: '909', draw: deepHouse, about: 'Kick on every beat, open hats between, soft swung percussion.' },
   glitch: { name: 'Glitch', bpm: 136, swing: 50, human: 0.2, lean: {}, kit: '707', draw: glitch, about: 'A broken beat, hats in odd lengths, bursts of repeats and sudden holes.' },
+  deep140: { name: 'Deep 140', bpm: 140, swing: 54, human: 0.3, lean: { snare: 0.25, rim: 0.3, maracas: 0.3 }, kit: '808', draw: deep140, about: 'Half time with much air. Few kicks, soft percussion, a lurching triplet.' },
+  brostep: { name: 'Brostep', bpm: 145, swing: 50, human: 0.1, lean: {}, kit: '909', draw: brostep, about: 'Half time at full force. Layered snare, busy hats, big fills.' },
+  riddim: { name: 'Riddim', bpm: 145, swing: 50, human: 0.05, lean: {}, kit: '707', draw: riddim, about: 'Bare and repeating. Triplet kicks, clap on beat 3, open hats between.' },
 };
 export const GENRES: { name: string; styles: StyleId[] }[] = [
   { name: 'Hip-Hop', styles: ['trap'] },
   { name: 'House', styles: ['deepHouse'] },
+  { name: 'Dubstep', styles: ['deep140', 'brostep', 'riddim'] },
   { name: 'IDM', styles: ['glitch'] },
 ];
