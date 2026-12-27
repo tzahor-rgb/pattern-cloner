@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
-import { generate, handover, lane, mash, mashBars, PARTS, partOf, problems, recipe, STYLES, swingOf, TICKS_PER_BAR, type MashSettings, type PartId, type Pattern, type StyleId } from '../src/index.ts';
+import { generate, handover, mixNumber, lane, mash, mashBars, PARTS, partOf, problems, recipe, STYLES, swingOf, TICKS_PER_BAR, type MashSettings, type PartId, type Pattern, type StyleId } from '../src/index.ts';
 
 const make = (style: StyleId, seed: number, bars = 2): Pattern => { const p = generate({ ...recipe(style, bars, seed) }, STYLES[style].bpm); for (const l of p.lanes) l.kit = STYLES[style].kit; return p; };
 const set = (x: number, more: Partial<MashSettings> = {}): MashSettings => ({ x, pins: {}, seed: 0, ...more });
-const styles: StyleId[] = ['trap', 'deepHouse', 'glitch', 'deep140', 'brostep', 'riddim'];
-function* pairs() { for (let i = 0; i < 60; i++) yield [make(styles[i % 6], i), make(styles[(i + 1 + (i >> 2) % 5) % 6], i + 500, [1, 2, 4][i % 3])] as const; }
+const styles: StyleId[] = ['trap', 'deepHouse', 'glitch', 'deep140', 'brostep', 'riddim', 'boomBap', 'drill', 'lofi'];
+function* pairs() { for (let i = 0; i < 60; i++) yield [make(styles[i % 9], i), make(styles[(i + 1 + (i >> 2) % 8) % 9], i + 500, [1, 2, 4][i % 3])] as const; }
 const has = (p: Pattern, part: PartId) => p.lanes.some(l => l.notes.length && partOf(l) === part);
 const repeat = (p: Pattern, bars: number) => p.lanes.map(l => ({ ...l, notes: Array.from({ length: bars / p.bars }, (_, i) => l.notes.map(n => ({ ...n, start: n.start + i * p.bars * TICKS_PER_BAR }))).flat() }));
 
@@ -68,10 +68,11 @@ test('tempo, machines and name', () => {
 
 test('swing is measured and glides, straight eighths stay', () => {
   for (let i = 0; i < 30; i++) {
-    expect(Math.abs(swingOf(make('trap', i)) - 50)).toBeLessThan(2.5);
-    for (const s of ['glitch', 'brostep', 'riddim'] as const) expect(Math.abs(swingOf(make(s, i)) - 50)).toBeLessThan(2.5);
-    expect(Math.abs(swingOf(make('deep140', i)) - 54)).toBeLessThan(4.1);
-    expect(Math.abs(swingOf(make('deepHouse', i)) - 57)).toBeLessThan(2.5);
+    expect(Math.abs((swingOf(make('trap', i)) ?? 50) - 50)).toBeLessThan(2.5);
+    expect(Math.abs((swingOf(make('boomBap', i)) ?? 58) - 58)).toBeLessThan(3); expect(Math.abs((swingOf(make('lofi', i)) ?? 60) - 60)).toBeLessThan(4);
+    for (const s of ['glitch', 'brostep', 'riddim', 'drill'] as const) expect(Math.abs((swingOf(make(s, i)) ?? 50) - 50)).toBeLessThan(2.5);
+    expect(Math.abs((swingOf(make('deep140', i)) ?? 54) - 54)).toBeLessThan(4.1);
+    expect(Math.abs((swingOf(make('deepHouse', i)) ?? 57) - 57)).toBeLessThan(2.5);
   }
   const hats = (off: number): Pattern => ({ name: 'x', bpm: 120, bars: 1, lanes: [lane('closedHat', Array.from({ length: 16 }, (_, i) => ({ start: (i >> 1) * 480 + (i % 2 ? off : 0), length: 60, velocity: 90 })))] });
   const m = mash(hats(240), hats(320), set(0.4, { pins: { hat: 'a' } })).pattern.lanes[0].notes.map(n => n.start);
@@ -105,4 +106,13 @@ test('nothing in the inputs changes, and every drum has a part', () => {
   for (let x = 0; x <= 1; x += 0.05) mash(a, b, set(x, { seed: 5 }));
   expect(JSON.stringify([a, b])).toBe(before);
   expect(Object.values(PARTS).flatMap(p => p.drums).length).toBe(18);
+});
+
+test('mixes are numbered, and the number does not pile up in the next mix', () => {
+  expect(mixNumber('Trap x Drill', [])).toBe(1);
+  expect(mixNumber('Trap x Drill', ['Trap x Drill 01', 'Trap x Drill 04', 'Trap x Drill x Lo-fi 09', 'Trap'], 2)).toBe(5);
+  expect(mixNumber('Trap x Drill', ['Trap x Drill 01'], 7)).toBe(8);
+  const a = { ...make('trap', 1), name: 'Trap x Drill 03' }, b = make('deep140', 2);
+  expect(mash(a, b, set(0.5)).pattern.name).toBe('Trap x Drill x Deep 140');
+  expect(mash({ ...a, name: 'Trap 02' }, b, set(0.5)).pattern.name).toBe('Trap 02 x Deep 140');
 });

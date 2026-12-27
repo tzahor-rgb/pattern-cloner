@@ -15,6 +15,8 @@ export interface StyleHost {
   choose(s: StyleId): void;
   /** Rebuilds the pattern from the same idea with other settings. */
   change(part: Partial<Recipe>): void;
+  /** Makes what is there longer or shorter. */
+  bars(n: number): void;
   generate(): void;
   play(): void;
 }
@@ -27,7 +29,7 @@ export class StyleSheet {
     <section><h2>Style</h2><div class="kinds styles"></div></section>
     <section><h2>Length in bars</h2><div class="seg">${[1, 2, 4, 8].map(n => `<button data-bars="${n}">${n}</button>`).join('')}</div></section>
     <section class="sliders">${SLIDERS.map(s => `<label><span>${s.name}<output data-of="${s.key}"></output></span><input type="range" data-key="${s.key}" min="${s.min}" max="${s.max}"><small><i>${s.low}</i><i>${s.high}</i></small></label>`).join('')}</section>
-    <p class="info">Style, length and sliders rebuild every drum that is not locked, also the ones you edited. Undo brings them back.</p>
+    <p class="info">Style and sliders rebuild every drum that is not locked, also the ones you edited. A longer length keeps the pattern and repeats it. Undo takes back either.</p>
     <div class="actions"><div><button class="share generate">Generate</button><button class="play"></button></div></div>`);
 
   constructor(private readonly host: StyleHost) {
@@ -38,7 +40,7 @@ export class StyleSheet {
       if (!b) return;
       if (b.dataset.genre) { this.genre = Number(b.dataset.genre); const all = GENRES[this.genre].styles; if (all.length === 1) host.choose(all[0]); }
       else if (b.dataset.style) host.choose(b.dataset.style as StyleId);
-      else if (b.dataset.bars) host.change({ bars: Number(b.dataset.bars) });
+      else if (b.dataset.bars) host.bars(Number(b.dataset.bars));
       else if (b.classList.contains('generate')) host.generate();
       else if (b.classList.contains('play')) host.play();
       this.draw();

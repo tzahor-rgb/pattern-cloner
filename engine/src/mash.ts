@@ -63,8 +63,8 @@ export function handover(a: Pattern, b: Pattern, { pins, seed }: Pick<MashSettin
 }
 
 const EIGHTH = PPQ / 2;
-/** Where the second sixteenth of an eighth usually lies, in percent. Fast rolls do not count. Straight when there is nothing to measure. */
-export function swingOf(p: Pattern): number {
+/** Where the second sixteenth of an eighth usually lies, in percent. Fast rolls do not count. Null when there is too little to measure. */
+export function swingOf(p: Pattern): number | null {
   const at: number[] = [], places = new Set<number>();
   for (const l of p.lanes) {
     const s = l.notes.map(n => n.start).sort((x, y) => x - y);
@@ -78,7 +78,7 @@ export function swingOf(p: Pattern): number {
     });
   }
   // A single place in the bar can be a figure of its own. Swing is everywhere.
-  if (places.size < 2 || at.length < 3) return 50;
+  if (places.size < 2 || at.length < 3) return null;
   at.sort((x, y) => x - y);
   return at[at.length >> 1] / EIGHTH * 100;
 }
@@ -96,6 +96,13 @@ export function mashBars(a: number, b: number): number {
   return n <= 16 ? n : Math.min(MAX_BARS, Math.max(a, b));
 }
 
+/** The number of a mix belongs to that mix, not to what is made from it. */
+const plain = (name: string) => (/ x | Mash /.test(name) ? name.replace(/ \d\d$/, '') : name);
+/** The first free number of a mix, as " 01". `used` are the names that exist, `last` is the highest number given so far. */
+export function mixNumber(name: string, used: string[], last = 0): number {
+  return 1 + Math.max(last, ...used.filter(u => u.startsWith(`${name} `) && /^\d\d+$/.test(u.slice(name.length + 1))).map(u => Number(u.slice(name.length + 1))));
+}
+
 /** The first drum gives way when the other pattern plays the second one at the same moment. */
 const YIELD: Partial<Record<PartId, PartId>> = { hat: 'openHat', short: 'snare', toms: 'kick' };
 const SAME = 30;
@@ -105,7 +112,7 @@ export function mash(a: Pattern, b: Pattern, s: MashSettings): Mashed {
   const { at, shared, parts } = handover(a, b, s), bars = mashBars(a.bars, b.bars), end = bars * TICKS_PER_BAR, x = Math.min(1, Math.max(0, s.x));
   const sides: Mashed['sides'] = {};
   for (const p of parts) sides[p] = s.pins[p] ?? (p === shared && Math.abs(x - 0.5) < MIDDLE ? 'both' : x < at[p]! ? 'a' : 'b');
-  const swings = { a: swingOf(a), b: swingOf(b) }, swing = swings.a + (swings.b - swings.a) * x;
+  const own = { a: swingOf(a), b: swingOf(b) }, swing = own.a === null || own.b === null ? null : own.a + (own.b - own.a) * x;
   // Taking turns: bar by bar, or half a bar each when there is only one.
   const turn = bars > 1 ? TICKS_PER_BAR : TICKS_PER_BAR / 2;
   const lanes: { lane: Lane; part: PartId; side: Side }[] = [];
@@ -117,7 +124,7 @@ export function mash(a: Pattern, b: Pattern, s: MashSettings): Mashed {
       const old = loop + n.start;
       // A few ticks early still belongs to the turn that follows.
       if (old >= end || (from === 'both' && Math.floor((old + 24) / turn) % 2 !== (side === 'a' ? 0 : 1))) continue;
-      notes.push({ ...n, start: Math.min(end - 1, reswing(old, swings[side], swing)) });
+      notes.push({ ...n, start: Math.min(end - 1, swing === null ? old : reswing(old, own[side]!, swing)) });
     }
     if (!notes.length) continue;
     // Taking turns on the same drum of the same machine is one lane.
@@ -134,6 +141,6 @@ export function mash(a: Pattern, b: Pattern, s: MashSettings): Mashed {
   }
   const order = Object.keys(DRUMS), place = (l: Lane) => (l.drum ? order.indexOf(l.drum) : 99), used = new Set(Object.values(sides)), one = used.size === 1 ? [...used][0] : null;
   if (new Set(lanes.map(l => l.side)).size > 1) lanes.sort((p, q) => place(p.lane) - place(q.lane));
-  const pure = one === 'a' ? a.name : one === 'b' ? b.name : a.name === b.name ? `${a.name} Mash` : `${a.name} x ${b.name}`;
-  return { pattern: { name: pure.slice(0, 60), bpm: x === 0 ? a.bpm : x === 1 ? b.bpm : Math.round(a.bpm + (b.bpm - a.bpm) * x), bars, lanes: lanes.map(l => l.lane).filter(l => l.notes.length) }, sides, dropped };
+  const pure = one === 'a' ? a.name : one === 'b' ? b.name : plain(a.name) === plain(b.name) ? `${plain(a.name)} Mash` : `${plain(a.name)} x ${plain(b.name)}`;
+  return { pattern: { name: pure.slice(0, 56).trim(), bpm: x === 0 ? a.bpm : x === 1 ? b.bpm : Math.round(a.bpm + (b.bpm - a.bpm) * x), bars, lanes: lanes.map(l => l.lane).filter(l => l.notes.length) }, sides, dropped };
 }

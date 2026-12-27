@@ -94,3 +94,19 @@ test('a variation changes something even when most drums are locked, and never m
     if (id !== 'riddim') expect(JSON.stringify(next)).not.toBe(JSON.stringify(free));
   }
 });
+
+test('boom bap and lo-fi: backbeat on 2 and 4, swung', () => {
+  for (const id of ['boomBap', 'lofi'] as const) for (const s of seeds) {
+    const p = make(id, s, { ...straight, bars: 4 }), loud = p.lanes.filter(l => l.drum === 'snare' || l.drum === 'rim').flatMap(l => l.notes.filter(n => n.velocity > 90).map(n => n.start)), kick = starts(p, 'kick');
+    for (let b = 0; b < 4; b++) for (const beat of [1, 3]) expect(loud).toContain(b * TICKS_PER_BAR + beat * 960);
+    expect(kick[0]).toBe(0);
+    expect(STYLES[id].swing).toBeGreaterThan(55);
+  }
+});
+test('drill: hats in threes, snare on beat 3, then on beat 4', () => {
+  for (const s of seeds) {
+    const p = make('drill', s, { ...straight, bars: 4, complexity: 0 }), snare = starts(p, 'snare'), hats = [...starts(p, 'closedHat'), ...starts(p, 'openHat')];
+    for (let b = 0; b < 4; b++) expect(snare).toContain(b * TICKS_PER_BAR + (b % 2 ? 2880 : 1920));
+    for (const k of [0, 3, 8, 11]) expect(hats).toContain(k * 240);
+  }
+});

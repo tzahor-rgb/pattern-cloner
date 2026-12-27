@@ -1,17 +1,17 @@
-import { compare, demoPattern, double, generate, isFree, lane, newSeed, quantize, readPattern, recipe, setBars, STYLES, TICKS_PER_BAR, type Lane, type Recipe, variation, GENRES } from '@pattern-cloner/engine';
+import { compare, demoPattern, double, generate, isFree, lane, newSeed, quantize, readPattern, recipe, setBars, STYLES, TICKS_PER_BAR, type Lane, type Recipe, variation, GENRES, mixNumber } from '@pattern-cloner/engine';
 import { Player } from './audio/player.ts';
 import { KITS, type KitId } from './kits/kits.ts';
 import { History } from './lib/history.ts';
 import { pictureUrl, tidyPictures } from './lib/pictures.ts';
 import { hasNotes, loadDesk, loadSettings, saveDesk, saveSettings, type Slot, type Work } from './lib/store.ts';
-import { $, escape } from './ui/dom.ts';
+import { $, escape, nameHtml } from './ui/dom.ts';
 import { ExportSheet } from './ui/exportsheet.ts';
 import { Grid, type Selection } from './ui/grid.ts';
 import { Home } from './ui/home.ts';
 import { AddSheet, GridSheet, LaneSheet, PatternSheet, STEPS } from './ui/sheets.ts';
 import { StyleSheet } from './ui/stylesheet.ts';
 import { heart, SavedSheet } from './ui/savedsheet.ts';
-import { Saved } from './lib/saved.ts';
+import { printOf, Saved } from './lib/saved.ts';
 import { tempo, tempoHtml } from './ui/tempo.ts';
 import './style.css';
 
@@ -142,10 +142,17 @@ const gridSheet = new GridSheet(() => settings.step, s => { settings.step = s; k
   commit();
   return [r.moved ? `${r.moved} notes moved.` : 'All notes were on the grid already.', r.joined && `${r.joined} landed on another note and were joined with it.`, r.wrapped && `${r.wrapped} moved from the end to the start of the loop.`].filter(Boolean).join(' ');
 });
+/** Another length for what is in the grid. New bars are filled from the start of the pattern. */
+function resize(n: number): string {
+  grid.selected = null;
+  const longer = n > pattern.bars && hasNotes(pattern), gone = setBars(pattern, n);
+  commit();
+  return gone ? `${gone} ${gone === 1 ? 'note' : 'notes'} after the end removed. Undo brings them back.` : longer ? 'The new bars repeat the pattern. Variation changes parts of it.' : '';
+}
 const patternSheet = new PatternSheet({
   pattern: () => pattern,
   rename(name) { pattern.name = name; commit(); },
-  bars(n) { grid.selected = null; const gone = setBars(pattern, n); commit(); return gone ? `${gone} ${gone === 1 ? 'note' : 'notes'} after the end removed. Undo brings them back.` : ''; },
+  bars: resize,
   double() { double(pattern); commit(); },
   fresh(demo) { player.stop(); replace(demo ? demoPattern() : { name: 'Pattern', bpm: pattern.bpm, bars: 2, lanes: (['kick', 'snare', 'clap', 'closedHat', 'openHat'] as const).map(d => lane(d, [])) }); commit(); },
   async open(f) { const p = readPattern(await f.text()); player.stop(); replace(p); commit(); },
@@ -170,6 +177,7 @@ const styleSheet = new StyleSheet({
     build({ ...made(), style, swing: s.swing, human: s.human, seed: newSeed(), variations: [] }, s.bpm);
   },
   change: part => build({ ...made(), ...part }),
+  bars(n) { if (hasNotes(pattern)) resize(n); else build({ ...made(), bars: n }); },
   generate: () => fresh(), play: () => $('#play').click(),
 });
 /** The recipe of this pattern, or the last one used. */
@@ -218,7 +226,7 @@ const home: Home = new Home({
     desk.slot = slot;
     replace(desk[slot] ?? blank());
     if (!hasNotes(pattern)) player.stop();
-    keepDesk(); home.close(); draw();
+    status(''); keepDesk(); home.close(); draw();
     $('#grid').scrollTo(0, 0);
     if (!hasNotes(pattern) && slot !== 'mix') styleSheet.open();
   },
@@ -234,6 +242,13 @@ const home: Home = new Home({
     const made = (desk.x <= 0.5 ? desk.a! : desk.b!).made ?? desk.a!.made ?? desk.b!.made, p: Work = structuredClone(m.pattern);
     // Generate and Variation go on in the style that is louder in the mix.
     if (made) p.made = { ...made, bars: p.bars, variations: [] };
+    // Every new mix of a pair gets the next number. The same mix again keeps its own.
+    if (desk.mix && printOf(desk.mix) === printOf(p)) p.name = desk.mix.name;
+    else if (p.name !== desk.a!.name && p.name !== desk.b!.name) {
+      const n = mixNumber(p.name, [...saved.list.map(s => s.work.name), ...[desk.a, desk.b, desk.mix].flatMap(w => w?.name ?? [])], desk.mixes?.[p.name]);
+      desk.mixes = { ...desk.mixes, [p.name]: n };
+      p.name += ` ${String(n).padStart(2, '0')}`;
+    }
     put('mix', p);
     home.open('mix');
   },
@@ -247,7 +262,7 @@ const zoom = (by: number) => () => {
 
 function draw() {
   $('#menu i').textContent = desk.slot === 'mix' ? 'Mix' : desk.slot.toUpperCase();
-  $('#menu span').textContent = pattern.name;
+  $('#menu span').innerHTML = nameHtml(pattern.name);
   $<HTMLButtonElement>('#undo').disabled = !history().canUndo;
   $<HTMLButtonElement>('#redo').disabled = !history().canRedo;
   $('#step').innerHTML = escape(STEPS.find(s => s[0] === settings.step)?.[1] ?? '1/16').replace(' triplet', '<small>T</small>');

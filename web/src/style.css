@@ -26,8 +26,9 @@ header button, #tools > button { min-width: 0; padding: 0 6px; }
 #menu { text-align: left; background: var(--card); padding: 0 12px; font-weight: 600; overflow: hidden; }
 #menu { display: flex; align-items: center; gap: 7px; }
 #menu i { flex: none; font-style: normal; font-size: 13px; line-height: 1; padding: 4px 6px; border-radius: 5px; background: var(--accent); color: var(--on); }
-#menu span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#menu span::after { content: " ▾"; color: var(--dim); }
+#menu span, .deck h3 span { display: flex; gap: .3em; min-width: 0; white-space: nowrap; }
+.cut { overflow: hidden; text-overflow: ellipsis; } .num { flex: none; } #menu b { font-weight: 600; }
+#menu span::after { content: "▾"; color: var(--dim); }
 #export { padding: 0 14px; }
 #tools { grid-template-columns: 1fr 58px 46px 46px; }
 #step small { color: inherit; font-size: 13px; }
@@ -161,7 +162,6 @@ main { flex: 1; min-height: 0; overscroll-behavior: contain; }
 .decks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .deck { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 9px 10px; min-width: 0; }
 .deck h3 { display: flex; gap: 7px; align-items: baseline; font-size: 16px; } .deck h3 i { font-style: normal; color: var(--accent); }
-.deck h3 b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .deck div { display: flex; gap: 6px; margin-top: 7px; } .deck div button { flex: 1; min-width: 0; min-height: 44px; padding: 0; font-size: 14px; }
 .home .sheet-body { display: flex; flex-direction: column; gap: 9px; padding-top: 9px; } .home .sheet-body > * { flex: none; } .home .actions { margin-top: auto; }
@@ -175,8 +175,8 @@ main { flex: 1; min-height: 0; overscroll-behavior: contain; }
 .library .sheet-body { gap: 10px; }
 .kept.deck { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 7px 9px; align-items: center; }
 .kept .hear { padding: 0; } .kept .what { display: block; margin: 0; } .kept input { width: 100%; min-height: 28px; padding: 0; border: 0; border-radius: 0; background: none; font-size: 16px; font-weight: 600; outline: none; text-overflow: ellipsis; -webkit-user-select: text; user-select: text; } .kept .what small { white-space: normal; line-height: 1.25; } .kept input:focus { box-shadow: 0 1px var(--accent); }
-.kept .mini { grid-column: 1 / -1; height: 40px; } .kept .mini i { border-width: 1px 0; width: 3px; }
-.kept .do { grid-area: 1 / 3; margin: 0; } .deck.kept .do button { flex: none; padding: 0 9px; } .deck.kept .do .remove { width: 36px; padding: 0; color: var(--dim); } .do .on { background: var(--accent); }
+.kept .mini { grid-column: 1 / 3; grid-row: 2; height: 40px; } .kept .mini i { border-width: 1px 0; width: 3px; }
+.kept .do { grid-area: 2 / 3; margin: 0; } .deck.kept .do button { flex: none; padding: 0 9px; } .kept .remove { grid-area: 1 / 3; justify-self: end; width: 44px; min-width: 0; min-height: 44px; padding: 0; color: var(--dim); } .do .on { background: var(--accent); }
 .deck.empty { border-style: dashed; } .deck.empty h3 b { color: var(--dim); font-weight: 500; }
 .deck.next { border-color: var(--accent); } .deck.next div button { background: var(--accent); border-color: var(--accent); color: var(--on); font-weight: 600; }
 .deck div .clear { flex: 0 0 34px; color: var(--dim); }

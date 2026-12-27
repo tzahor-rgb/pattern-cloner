@@ -1,6 +1,6 @@
 import { handover, mash, PARTS, partOf, TICKS_PER_BAR, type Mashed, type PartId, type Pattern, type Side } from '@pattern-cloner/engine';
 import { hasNotes, type Desk, type Slot } from '../lib/store.ts';
-import { $, escape } from './dom.ts';
+import { $, escape, nameHtml } from './dom.ts';
 import { about, heart } from './savedsheet.ts';
 import { Sheet } from './sheet.ts';
 
@@ -39,8 +39,8 @@ export class Home {
   constructor(private readonly host: HomeHost, version: string) {
     this.sheet = new Sheet(`
     <p class="tip" role="status"><span></span><button class="undo" hidden>Undo</button></p>
-    <div class="decks">${SIDES.map(s => `<section class="deck ${s}" data-deck="${s}"><h3><i>${s.toUpperCase()}</i><b></b></h3><button class="heart" data-keep="${s}" hidden>${heart}</button><small></small><div></div></section>`).join('')}</div>
-    <section class="deck mixed"><h3><i>Mix</i><b></b></h3><small></small><div><button class="heart" data-keep="mix">${heart}</button><button data-open="mix">Open</button><button data-copy="a" aria-label="Use the mix as A">To A</button><button data-copy="b" aria-label="Use the mix as B">To B</button></div></section>
+    <div class="decks">${SIDES.map(s => `<section class="deck ${s}" data-deck="${s}"><h3><i>${s.toUpperCase()}</i><span></span></h3><button class="heart" data-keep="${s}" hidden>${heart}</button><small></small><div></div></section>`).join('')}</div>
+    <section class="deck mixed"><h3><i>Mix</i><span></span></h3><small></small><div><button class="heart" data-keep="mix">${heart}</button><button data-open="mix">Open</button><button data-copy="a" aria-label="Use the mix as A">To A</button><button data-copy="b" aria-label="Use the mix as B">To B</button></div></section>
     <div class="parts"></div>
     <p class="info hint">Tap a part to keep it on one side. Tap again for the other side, and again to give it back to the fader.</p>
     <div class="actions mix">
@@ -124,7 +124,7 @@ export class Home {
     for (const side of SIDES) {
       const w = s[side], full = this.full(side), d = $(`.deck.${side}`, r);
       d.classList.toggle('empty', !full); d.classList.toggle('next', side === next);
-      $('b', d).textContent = full ? w!.name : 'Empty';
+      $('h3 span', d).innerHTML = full ? nameHtml(w!.name) : '<b>Empty</b>';
       $('small', d).textContent = full ? about(w!) : 'No pattern yet';
       $('div', d).innerHTML = full
         ? `<button data-open="${side}">Open</button>${w!.made ? `<button data-another="${side}">New</button>` : ''}<button class="clear" data-clear="${side}" aria-label="Empty deck ${side.toUpperCase()}">✕</button>`
@@ -132,7 +132,7 @@ export class Home {
     }
     const m = $('.mixed', r);
     m.hidden = !this.full('mix');
-    if (!m.hidden) { $('b', m).textContent = s.mix!.name; $('small', m).textContent = about(s.mix!); }
+    if (!m.hidden) { $('h3 span', m).innerHTML = nameHtml(s.mix!.name); $('small', m).textContent = about(s.mix!); }
     const mini = (w: Pattern, side: Side, p: PartId) => {
       const end = w.bars * TICKS_PER_BAR, lanes = w.lanes.filter(l => l.notes.length && partOf(l) === p), h = 100 / Math.max(1, lanes.length);
       return `<span class="mini ${side}" style="--bars:${w.bars}">${lanes.map((l, i) => l.notes.map(n => `<i style="left:${(n.start / end * 100).toFixed(2)}%;width:${Math.min(100 - n.start / end * 100, n.length / end * 100).toFixed(2)}%;top:${i * h}%;height:${h}%;opacity:${(0.45 + n.velocity / 127 * 0.55).toFixed(2)}"></i>`).join('')).join('')}<u hidden></u></span>`;

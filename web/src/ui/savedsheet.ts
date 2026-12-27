@@ -61,7 +61,7 @@ export class SavedSheet {
     $('.saved', r).innerHTML = all.map(({ id, work: w }) => {
       const parts = (Object.keys(PARTS) as PartId[]).filter(p => w.lanes.some(l => l.notes.length && partOf(l) === p)), end = w.bars * TICKS_PER_BAR, h = 100 / Math.max(1, parts.length);
       const notes = parts.map((p, i) => w.lanes.filter(l => partOf(l) === p).flatMap(l => l.notes).map(n => `<i class="c${Object.keys(PARTS).indexOf(p)}" style="left:${(n.start / end * 100).toFixed(2)}%;top:${(i * h).toFixed(1)}%;height:${h.toFixed(1)}%"></i>`).join('')).join('');
-      return `<section class="deck kept" data-id="${id}"><button class="hear" aria-label="Listen"></button><div class="what"><input maxlength="60" value="${escape(w.name)}" aria-label="Name" enterkeyhint="done" autocomplete="off"><small>${about(w)}</small></div><span class="mini" style="--bars:${w.bars}">${notes}<u hidden></u></span><div class="do"><button data-use="a"${this.target === 'a' ? ' class="on"' : ''}>To A</button><button data-use="b"${this.target === 'b' ? ' class="on"' : ''}>To B</button><button class="remove" aria-label="Remove">✕</button></div></section>`;
+      return `<section class="deck kept" data-id="${id}"><button class="hear" aria-label="Listen"></button><div class="what"><input maxlength="60" value="${escape(w.name)}" aria-label="Name" enterkeyhint="done" autocomplete="off"><small>${about(w)}</small></div><button class="remove" aria-label="Remove">✕</button><span class="mini" style="--bars:${w.bars}">${notes}<u hidden></u></span><div class="do"><button data-use="a"${this.target === 'a' ? ' class="on"' : ''}>To A</button><button data-use="b"${this.target === 'b' ? ' class="on"' : ''}>To B</button></div></section>`;
     }).join('');
     this.draw();
   }

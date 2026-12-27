@@ -16,7 +16,8 @@ The owner works from an iPhone: reply in Hebrew, code and UI text in English, ne
 - `variation` takes about a quarter of the half bars from another pattern of the same style, from the notes as they are now. Locked drums (`locked` in `Work`) are never touched.
 - `made` (the recipe) and `locked` stay in localStorage and are not in the pattern file.
 - To add a style: function in `styles.ts`, entry in `STYLES` and `GENRES`, a test of what must always be true for it.
-- Done: Trap, Deep House, Glitch (heard by the owner), and in 0.7.0 Deep 140, Brostep, Riddim. Next: Boom Bap, Drill, Lo-fi; Tech, Chicago, Afro, UK Garage; Peak Time, Minimal, Dub, Acid, Industrial techno; Drill'n'Bass, Ambient, Electro IDM; Jungle, Liquid, Neurofunk.
+- Done: Trap, Boom Bap, Drill, Lo-fi; Deep House; Deep 140, Brostep, Riddim; Glitch. Next: Tech, Chicago, Afro, UK Garage; Peak Time, Minimal, Dub, Acid, Industrial techno; Drill'n'Bass, Ambient, Electro IDM; Jungle, Liquid, Neurofunk.
+- From tutorials: boom bap about 93 BPM with kicks on eighths 1, 4, 6, snare on 2 and 4, swing 54-58 %; drill hats on sixteenths 1, 4, 7, 9, 12, 15 and snare on beat 3, then beat 4; lo-fi 70-90 BPM, simple and swung. Drill kicks, ghosts, fills and the late lo-fi snare come from general knowledge.
 - Dubstep: 140, kick on 1, backbeat on 3 and the triplet kick between them are in several tutorials. Hats, percussion, fills and what sets the three apart come from general knowledge.
 
 ## Mash (`engine/src/mash.ts`, `web/src/ui/home.ts`; the owner's idea, meant to set the app apart)
@@ -28,6 +29,7 @@ Two patterns side by side like DJ decks, a crossfader between them. Far left is 
 - Swing is measured from the notes (`swingOf`, only in the second half of each beat, where triplets cannot look like swing), not taken from the recipe, because notes can be edited. At the ends nothing is recalculated.
 - Hits that collide across patterns give way (`YIELD`); the number is shown on the screen.
 - A mix can have two lanes of one drum with different machines. Code that finds a lane by its drum must expect that.
+- Every new mix of a pair is numbered 01, 02, ... (`mixNumber`, the last number is kept in `Desk.mixes`). The number stays visible when a name is cut (`nameHtml`), and is dropped from the name when the mix itself is mixed.
 - After a mash, Generate and Variation go on in the style of the louder side.
 
 ## Saved patterns (`web/src/lib/saved.ts`, `web/src/ui/savedsheet.ts`, 0.8.0)
@@ -36,6 +38,7 @@ Two patterns side by side like DJ decks, a crossfader between them. Far left is 
 - Only on this device: deleting the app from the home screen deletes them. A backup file for the whole list does not exist yet.
 
 ## Decisions
+- A pattern that gets longer is never left with a hole (the owner's rule): `setBars` goes on with its round, also from the style screen. Only Generate, style and sliders make new notes.
 - Time is whole ticks, 960 per beat, never rounded to the grid. Quantize is only ever an explicit action.
 - Always 4/4. One MIDI file = format 0, one track, end-of-track at the full length. All parts of an export have equal length.
 - C1 = 36, C3 = 60 (Live's names). Whole-pattern exports use Drum Rack notes; separate drums default to C3.

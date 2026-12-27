@@ -37,13 +37,13 @@ export class Saved {
   }
 
   private print(s: SavedPattern) { let p = this.prints.get(s.id); if (!p) this.prints.set(s.id, p = printOf(s.work)); return p; }
-  /** "Trap", then "Trap 2". */
+  /** "Trap", then "Trap 02". */
   private free(name: string) {
-    const taken = new Set(this.list.map(s => s.work.name)), base = name.replace(/ \d+$/, '');
+    const taken = new Set(this.list.map(s => s.work.name)), base = name.replace(/ \d\d$/, ''), two = (n: number) => String(n).padStart(2, '0');
     if (!taken.has(name)) return name;
     let i = 2;
-    while (taken.has(`${base} ${i}`)) i++;
-    return `${base} ${i}`;
+    while (taken.has(`${base} ${two(i)}`)) i++;
+    return `${base} ${two(i)}`;
   }
   private write(next: SavedPattern[]) { try { this.storage.setItem(KEY, JSON.stringify(next)); } catch { return false; } this.list = next; return true; }
 }

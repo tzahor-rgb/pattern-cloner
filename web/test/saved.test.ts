@@ -10,7 +10,7 @@ test('saved patterns come back complete, newest first, with names of their own',
   const store = memory(), s = new Saved(store);
   for (const n of [1, 2, 3]) s.add(trap(n));
   const again = new Saved(store);
-  expect(again.list.map(x => x.work.name)).toEqual(['Trap 3', 'Trap 2', 'Trap']);
+  expect(again.list.map(x => x.work.name)).toEqual(['Trap 03', 'Trap 02', 'Trap']);
   expect(again.list[2].work).toEqual(trap(1));
 });
 test('a saved pattern is a copy, and is found by its notes, not by its name', () => {
@@ -38,4 +38,9 @@ test('damaged entries are left out, the rest stays, and nothing is lost for good
   const all = JSON.parse(store.m.get('pattern-cloner:saved')!); store.m.set('pattern-cloner:saved', JSON.stringify([{ id: 'x', at: 1, work: { bpm: 'no' } }, ...all]));
   expect(new Saved(store).list.length).toBe(1); expect(store.m.get('pattern-cloner:saved:damaged')).toContain('"x"');
   store.m.set('pattern-cloner:saved', 'broken'); expect(new Saved(store).list).toEqual([]);
+});
+
+test('a number that belongs to the style is not taken for a copy', () => {
+  const s = new Saved(memory()), d = (n: number): Work => ({ ...generate(recipe('deep140', 2, n), 140) });
+  s.add(d(1)); s.add(d(2)); expect(s.list.map(x => x.work.name)).toEqual(['Deep 140 02', 'Deep 140']);
 });

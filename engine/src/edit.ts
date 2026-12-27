@@ -39,9 +39,28 @@ export function quantize(p: Pattern, step: number, strength = 1): QuantizeResult
   return r;
 }
 
-/** Changes the length. Returns how many notes no longer fit and were removed. */
+/** After how many bars the pattern begins again. Empty bars at the end do not count. Bars 1, 2, 1 have a round of 2, cut short. */
+function round(p: Pattern): number {
+  const bars: string[] = [], last = Math.max(-1, ...p.lanes.flatMap(l => l.notes.map(n => n.start)));
+  for (let b = 0; b <= Math.floor(last / TICKS_PER_BAR); b++) bars.push(JSON.stringify(p.lanes.map(l => l.notes.filter(n => Math.floor(n.start / TICKS_PER_BAR) === b).map(n => [n.start % TICKS_PER_BAR, n.length, n.velocity]).sort((x, y) => x[0] - y[0]))));
+  let r = 1;
+  while (r < bars.length && bars.some((b, i) => i >= r && b !== bars[i - r])) r++;
+  return bars.length ? r : 0;
+}
+
+/**
+ * Changes the length. A longer pattern is filled by playing on in its own round, so that there is never a hole at the end.
+ * Empty bars that were at the end already are filled as well. Returns how many notes no longer fit and were removed.
+ */
 export function setBars(p: Pattern, bars: number): number {
   let removed = 0;
+  if (bars > p.bars) {
+    const loop = round(p) * TICKS_PER_BAR, end = bars * TICKS_PER_BAR, filled = (Math.floor(Math.max(-1, ...p.lanes.flatMap(l => l.notes.map(n => n.start))) / TICKS_PER_BAR) + 1) * TICKS_PER_BAR;
+    if (loop) for (const l of p.lanes) {
+      const once = l.notes.filter(n => n.start < loop);
+      for (let at = loop; at < end; at += loop) for (const n of once) if (n.start + at >= filled && n.start + at < end) l.notes.push({ ...n, start: n.start + at });
+    }
+  }
   p.bars = bars;
   for (const l of p.lanes) { const kept = l.notes.filter(n => n.start < bars * TICKS_PER_BAR); removed += l.notes.length - kept.length; l.notes = kept; }
   return removed;

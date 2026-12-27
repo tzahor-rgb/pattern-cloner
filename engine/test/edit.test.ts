@@ -50,3 +50,23 @@ test('random patterns stay valid after every edit', () => {
     expect(problems(p)).toEqual([]);
   }
 });
+
+test('a longer pattern has no hole: it plays on from its start', () => {
+  const n = (start: number): Note => ({ start, length: 60, velocity: 90 }), at = (p: Pattern) => p.lanes[0].notes.map(x => x.start / 3840);
+  const p: Pattern = { name: 'x', bpm: 120, bars: 2, lanes: [lane('kick', [n(0), n(3840 * 1.5)]), lane('snare', [])] };
+  expect(setBars(p, 5)).toBe(0);
+  expect(at(p)).toEqual([0, 1.5, 2, 3.5, 4]);
+  p.lanes[0].notes[0].velocity = 1; expect(p.lanes[0].notes[2].velocity).toBe(90);
+  // A hole that was there before is filled too.
+  const q: Pattern = { name: 'x', bpm: 120, bars: 4, lanes: [lane('kick', [n(0), n(960)])] };
+  setBars(q, 6); expect(at(q)).toEqual([0, 0.25, 1, 1.25, 2, 2.25, 3, 3.25, 4, 4.25, 5, 5.25]); expect(problems(q)).toEqual([]);
+  const empty: Pattern = { name: 'x', bpm: 120, bars: 1, lanes: [lane('kick', [])] }; setBars(empty, 8); expect(empty.lanes[0].notes).toEqual([]);
+});
+
+test('bar by bar gives the same as in one go', () => {
+  const make = (): Pattern => ({ name: 'x', bpm: 120, bars: 2, lanes: [lane('kick', [0, 960, 3840, 6000].map(start => ({ start, length: 60, velocity: 90 }))), lane('clap', [{ start: 5000, length: 60, velocity: 80 }])] }), a = make(), b = make();
+  for (let n = 3; n <= 7; n++) setBars(a, n);
+  setBars(b, 7);
+  expect(a).toEqual(b);
+  expect(a.lanes[1].notes.map(n => Math.floor(n.start / 3840))).toEqual([1, 3, 5]);
+});

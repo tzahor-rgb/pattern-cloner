@@ -16,6 +16,8 @@ export interface Desk extends MashSettings {
   slot: Slot;
   /** Where a tap put a part first, so that the next tap knows what is left. */
   first?: Partial<Record<PartId, Side>>;
+  /** The highest number given to a mix of these names. */
+  mixes?: Record<string, number>;
 }
 export const hasNotes = (p?: Pattern) => !!p?.lanes.some(l => l.notes.length);
 export interface Settings { kit: KitId; loop: boolean; step: number; view: number; picture: boolean; recipe: Recipe }
@@ -27,7 +29,7 @@ const good = (w: Work | undefined) => { try { return w && !problems(w).length ? 
 export function loadDesk(): Desk {
   const d = read(DESK) ?? before06();
   const x = Number(d.x);
-  return { x: x >= 0 && x <= 1 ? x : 0.5, pins: d.pins ?? {}, seed: d.seed ?? 0, slot: ['a', 'b', 'mix'].includes(d.slot) ? d.slot : 'a', first: d.first, a: good(d.a), b: good(d.b), mix: good(d.mix) };
+  return { x: x >= 0 && x <= 1 ? x : 0.5, pins: d.pins ?? {}, seed: d.seed ?? 0, slot: ['a', 'b', 'mix'].includes(d.slot) ? d.slot : 'a', first: d.first, mixes: d.mixes ?? {}, a: good(d.a), b: good(d.b), mix: good(d.mix) };
 }
 /** Up to 0.6 there was one pattern, and decks that were filled on the way. */
 function before06(): Partial<Desk> {
