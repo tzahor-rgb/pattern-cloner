@@ -45,7 +45,7 @@ let pattern: Work = desk[desk.slot] ?? blank();
 /** Every slot has its own undo. */
 const histories = { a: new History<Work>(200), b: new History<Work>(200), mix: new History<Work>(200) };
 const history = () => histories[desk.slot];
-const player: Player = new Player(() => (home.isOpen ? home.pattern : pattern));
+const player: Player = new Player(() => (home.isOpen ? home.pattern : pattern), () => home.isOpen);
 player.kit = KITS.includes(settings.kit) ? settings.kit : '909';
 player.loop = settings.loop;
 /** Every drum knows its machine. New ones get the machine that was chosen last. */
@@ -272,7 +272,7 @@ function drawPlayer() {
 let frame = 0;
 function follow() { if (home.isOpen) home.playhead(player.position); else grid.playhead(player.position); frame = player.playing ? requestAnimationFrame(follow) : 0; }
 player.onChange = () => { drawPlayer(); if (styleSheet.isOpen) styleSheet.draw(); if (home.isOpen) home.drawPlay(); if (!frame) follow(); };
-player.onError = text => { status(`No sound: ${text}. Try again.`); home.say(`No sound: ${text}. Try again.`); };
+player.onError = text => { const say = /909/.test(text) ? `${text[0].toUpperCase()}${text.slice(1)}.` : `No sound: ${text}. Tap Play again.`; status(say); home.say(say); };
 
 $('#menu').onclick = () => patternSheet.open();
 $('#style').onclick = () => styleSheet.open();
