@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Patterner 27 rescue</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101214">
+<style>
+:root { color-scheme: dark; font: 16px/1.45 -apple-system, system-ui, sans-serif; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #101214; color: #eceff1; max-width: 720px; margin: auto; padding: calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 24px); }
+h1 { font-size: 24px; } h2 { font-size: 17px; margin: 22px 0 4px; } p { color: #97a1ab; font-size: 14px; }
+button, .back { display: block; width: 100%; min-height: 52px; margin-top: 8px; padding: 8px 14px; border: 1px solid #2b3036; border-radius: 10px; background: #22262b; color: #eceff1; font: inherit; text-align: left; text-decoration: none; }
+button:disabled { opacity: .4; } button.go { background: #ffb454; border-color: #ffb454; color: #17130b; font-weight: 600; }
+.say { color: #ffb454; min-height: 21px; margin-top: 6px; } a { color: #ffb454; }
+pre { margin-top: 8px; padding: 10px; border: 1px solid #2b3036; border-radius: 10px; font: 12px/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+</style>
+</head>
+<body>
+<!--
+  Works on its own: no code of the app and nothing from elsewhere, so that it still runs when the app does not.
+  Keep it that way, and keep to old and plain JavaScript.
+  It only reads the owner's data. The one thing it deletes is the downloaded copy of the app itself.
+-->
+<h1>Patterner 27 rescue</h1>
+<p>For when the app does not start or does not work. Nothing here changes your work.</p>
+<h2>1. Save your work to a file</h2>
+<p>All saved patterns and the three decks, in one file. Bring them back with Saved, then Restore.</p>
+<div id="work"></div>
+<p class="say" id="work-say" role="status"></p>
+<h2>2. Load the app again</h2>
+<p>Throws away the downloaded copy of the app and gets a new one. Your work stays. Needs the internet.</p>
+<button id="again">Load a new copy of the app</button>
+<p class="say" id="again-say" role="status"></p>
+<h2>3. Report for whoever repairs it</h2>
+<p>Has no names and none of your work in it.</p>
+<button id="copy" disabled>Copy the report</button>
+<p class="say" id="copy-say" role="status"></p>
+<pre id="report">Checking…</pre>
+<a class="back" href="./">Back to the app</a>
+<a class="back" href="./help.html">Help, in Hebrew</a>
+<script>
+var KEY = 'pattern-cloner', VERSION = '1.0.1-a31792e', FILES = ["./","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png","./help.html","./rescue.html","./licenses.txt","./kits/707/clap.wav","./kits/707/closedHat.wav","./kits/707/cowbell.wav","./kits/707/crash.wav","./kits/707/highTom.wav","./kits/707/kick.wav","./kits/707/lowTom.wav","./kits/707/midTom.wav","./kits/707/openHat.wav","./kits/707/ride.wav","./kits/707/rim.wav","./kits/707/snare.wav","./kits/707/tambourine.wav","./kits/808/clap.wav","./kits/808/claves.wav","./kits/808/closedHat.wav","./kits/808/cowbell.wav","./kits/808/crash.wav","./kits/808/highConga.wav","./kits/808/highTom.wav","./kits/808/kick.wav","./kits/808/lowConga.wav","./kits/808/lowTom.wav","./kits/808/maracas.wav","./kits/808/midTom.wav","./kits/808/openHat.wav","./kits/808/rim.wav","./kits/808/snare.wav","./assets/index-C3jtc7rC.js","./assets/index-rPXfxS_K.css","./assets/mp3.worker-BYfG2zjR.js"];
+var $ = function (id) { return document.getElementById(id); };
+function text(e) { return e && (e.message || e.name) || String(e); }
+function button(label, act) { var b = document.createElement('button'); b.textContent = label; b.onclick = function () { act(b); }; $('work').appendChild(b); return b; }
+function day() { var d = new Date(), two = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); }
+
+/** The share menu opens only right after a tap, so the file must be there before it. On a computer files are saved instead. */
+function hand(file) {
+  if (navigator.maxTouchPoints !== 0 && navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file] }).then(function () { $('work-say').textContent = 'Shared. Check that the file is where you put it.'; }, function (e) { if (e.name !== 'AbortError') { download(file); } });
+  } else download(file);
+}
+function download(file) {
+  var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  $('work-say').textContent = 'Downloaded as ' + file.name + '.';
+}
+
+/** Everything in one file that "Restore" in the app reads. The decks become saved patterns, and `raw` keeps all of it as it was. */
+var found = (async function () {
+  var raw = {}, list = [], notes = [], json = function (k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { notes.push(k + ' is damaged'); return null; } };
+  for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k.indexOf(KEY + ':') === 0) raw[k] = localStorage.getItem(k); }
+  var saved = json(KEY + ':saved'), desk = json(KEY + ':desk') || {}, decks = 0;
+  if (Array.isArray(saved)) list = saved.slice();
+  ['a', 'b', 'mix'].forEach(function (s) {
+    var w = desk[s];
+    if (!w || !Array.isArray(w.lanes) || !w.lanes.some(function (l) { return l.notes && l.notes.length; })) return;
+    var copy = {}; Object.keys(w).forEach(function (n) { if (n !== 'source') copy[n] = w[n]; });
+    list.push({ id: '', at: Date.now(), work: copy }); decks++;
+  });
+  var saw = list.length - decks + ' saved patterns, ' + decks + ' on the decks' + (notes.length ? '. ' + notes.join(', ') : '');
+  $('work-say').textContent = saw + '.';
+  if (Object.keys(raw).some(function (k) { return k !== KEY + ':errors'; })) {
+    var file = new File([JSON.stringify({ format: 'pattern-cloner-backup', version: 1, saved: list, raw: raw })], 'Patterner_27_rescue_' + day() + '.json', { type: 'application/json' });
+    button('Save all my patterns', function () { hand(file); }).className = 'go';
+  }
+  return saw;
+})();
+found.catch(function (e) { $('work-say').textContent = 'The patterns could not be read: ' + text(e); });
+
+$('again').onclick = async function () {
+  var say = $('again-say');
+  say.textContent = 'Checking that the app can be reached…';
+  try {
+    // Without this check a phone without a connection would be left without the app.
+    var r = await fetch('./index.html?fresh=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok || (await r.text()).indexOf('id="app"') < 0) throw new Error('the site answered ' + r.status);
+  } catch (e) { say.textContent = 'Not done, because the app cannot be downloaded now (' + text(e) + '). The copy on this phone was kept.'; return; }
+  try {
+    var regs = await navigator.serviceWorker.getRegistrations(), here = new URL('./', location.href).href;
+    for (var i = 0; i < regs.length; i++) if (regs[i].scope === here) await regs[i].unregister();
+    var keys = await caches.keys();
+    for (var k = 0; k < keys.length; k++) if (keys[k].indexOf(KEY + '-') === 0) await caches.delete(keys[k]);
+  } catch (e) { say.textContent = 'Partly done: ' + text(e); }
+  location.replace('./?fresh=' + Date.now());
+};
+
+var report = '';
+$('copy').onclick = function () {
+  navigator.clipboard.writeText(report).then(function () { $('copy-say').textContent = 'Copied. Paste it into the chat.'; }, function () { $('copy-say').textContent = 'Could not copy. Hold a finger on the text below and copy it.'; });
+};
+(async function () {
+  var lines = ['Patterner 27 rescue report', 'Copy on this phone: ' + VERSION, 'When: ' + new Date().toISOString(), 'Address: ' + location.origin + location.pathname, 'Browser: ' + navigator.userAgent,
+    'Opened from the home screen: ' + (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches), 'Screen: ' + screen.width + 'x' + screen.height + ' at ' + devicePixelRatio, 'Online: ' + navigator.onLine];
+  async function check(name, test) { var r; try { r = await test(); r = r === true ? 'ok' : r === false ? 'MISSING' : r; } catch (e) { r = 'FAILED: ' + text(e); } lines.push(name + ': ' + r); }
+  function has(name) { return function () { return typeof window[name] !== 'undefined'; }; }
+  await check('Version on the server', async function () { var r = await fetch('./sw.js?check=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return 'answered ' + r.status; var m = /const CACHE = '[^']*?-(\d[^']*)'/.exec(await r.text()); return m ? m[1] : 'not readable'; });
+  await check('Files on the server', async function () {
+    var bad = [];
+    await Promise.all(FILES.map(async function (f) { try { var r = await fetch(f + '?check=' + Date.now(), { cache: 'no-store' }); if (!r.ok) bad.push(f + ' (' + r.status + ')'); } catch (e) { bad.push(f + ' (' + text(e) + ')'); } }));
+    return FILES.length - bad.length + ' of ' + FILES.length + (bad.length ? '. Not there: ' + bad.join(', ') : '');
+  });
+  await check('Copies kept for offline', async function () { return (await caches.keys()).join(', ') || 'none'; });
+  await check('Service worker', async function () { var r = await navigator.serviceWorker.getRegistration(); return r ? (r.active ? 'active' : 'not active') : 'none'; });
+  await check('localStorage', function () { localStorage.setItem(KEY + ':probe', '1'); localStorage.removeItem(KEY + ':probe'); return true; });
+  await check('Storage used', async function () { var e = await navigator.storage.estimate(); return (e.usage / 1e6).toFixed(1) + ' of ' + (e.quota / 1e6).toFixed(0) + ' MB, protected: ' + await navigator.storage.persisted(); });
+  await check('Work found', async function () { return await found; });
+  var need = ['AudioContext', 'OfflineAudioContext', 'AudioBufferSourceNode', 'Worker', 'indexedDB', 'structuredClone', 'CompressionStream', 'DynamicsCompressorNode'];
+  for (var i = 0; i < need.length; i++) await check(need[i], has(need[i]));
+  await check('Dialogs', function () { return typeof HTMLDialogElement !== 'undefined' && !!HTMLDialogElement.prototype.showModal; });
+  await check('Sharing files', function () { return !!navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.txt', { type: 'text/plain' })] }); });
+  await check('Making sound without a speaker', async function () { var c = new OfflineAudioContext(1, 480, 48000), o = new OscillatorNode(c); o.connect(c.destination); o.start(); var x = (await c.startRendering()).getChannelData(0), m = 0; for (var i = 0; i < x.length; i++) m = Math.max(m, Math.abs(x[i])); return m > 0.5 ? true : 'SILENT'; });
+  var errors = [];
+  try { errors = JSON.parse(localStorage.getItem(KEY + ':errors') || '[]'); } catch (e) { errors = [text(e)]; }
+  lines.push('Last errors of the app: ' + (errors.length ? '' : 'none'));
+  errors.forEach(function (e) { lines.push('- ' + e); });
+  report = lines.join('\n'); $('report').textContent = report; $('copy').disabled = false;
+})();
+</script>
+</body>
+</html>

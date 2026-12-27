@@ -1,0 +1,31 @@
+Patterner 27 contains data from other projects:
+
+src/set-template.ts and src/midi-track-template.ts are derived from test files of als-parser 1.2.0
+(https://github.com/ununu-p2p/als-parser), published under the ISC license. Personal data and
+instruments were removed.
+
+ISC License
+
+Copyright (c) Shresth Agrawal
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+Test sounds. They are played in the app and heard in its MP3 export, and never exported as samples.
+
+808/  From https://github.com/tidalcycles/sounds-tr808-fischer, recorded by Michael Fischer in 1994.
+      License: CC0 1.0 Universal. Files were renamed.
+707/  From https://github.com/fluid-music/open-drums, folder tr-707, recorded by Francois Dion.
+      The README.txt there says: "All samples are public domain, so use em however ya want." Files were renamed.
+909   Has no files. The app synthesizes it, see web/src/kits/synth909.ts.
+
+MP3 encoder: written for this app. Its fixed tables come from PDMP3 by Krister Lagerstrom and technosaurus
+(https://github.com/technosaurus/PDMP3), which is in the public domain.
