@@ -125,3 +125,11 @@ test('dub techno: echoes get quieter', () => {
     expect(Math.min(...l.notes.map(n => n.velocity))).toBeLessThan(l.notes[0].velocity);
   }
 });
+
+test('house: kick on every beat outside the fills, and garage skips beat 3', () => {
+  for (const s of seeds) {
+    for (const id of ['techHouse', 'chicago', 'afroHouse'] as const) { const kick = starts(make(id, s, { ...straight, bars: 4 }), 'kick'); for (let beat = 0; beat < 12; beat++) expect(kick).toContain(beat * 960); }
+    const p = make('ukGarage', s, { ...straight, bars: 4 }), kick = starts(p, 'kick');
+    for (let b = 0; b < 4; b++) { expect(kick).not.toContain(b * TICKS_PER_BAR + 1920); for (const beat of [1, 3]) expect(starts(p, 'snare')).toContain(b * TICKS_PER_BAR + beat * 960); }
+  }
+});
