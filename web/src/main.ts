@@ -10,6 +10,8 @@ import { Grid, type Selection } from './ui/grid.ts';
 import { Home } from './ui/home.ts';
 import { AddSheet, GridSheet, LaneSheet, PatternSheet, STEPS } from './ui/sheets.ts';
 import { StyleSheet } from './ui/stylesheet.ts';
+import { heart, SavedSheet } from './ui/savedsheet.ts';
+import { Saved } from './lib/saved.ts';
 import { tempo, tempoHtml } from './ui/tempo.ts';
 import './style.css';
 
@@ -35,7 +37,7 @@ $('#app').innerHTML = `
   <footer><p id="status" role="status"></p>
     <div id="make"><button id="style"><small></small><b></b></button><button id="vary">Variation</button><button id="generate">Generate</button><button id="home">Decks</button></div><div id="transport">
     <button id="play">Play</button><button id="loop" aria-label="Loop"><svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg></button>
-    ${KITS.map(k => `<button data-kit="${k}">${k}</button>`).join('')}</div></footer>`;
+    <button id="save">${heart}</button>${KITS.map(k => `<button data-kit="${k}">${k}</button>`).join('')}</div></footer>`;
 
 const settings = loadSettings({ kit: '909', loop: true, step: 240, view: innerWidth > innerHeight ? 2 : 1, picture: true, recipe: recipe('trap') });
 const desk = loadDesk();
@@ -45,7 +47,7 @@ let pattern: Work = desk[desk.slot] ?? blank();
 /** Every slot has its own undo. */
 const histories = { a: new History<Work>(200), b: new History<Work>(200), mix: new History<Work>(200) };
 const history = () => histories[desk.slot];
-const player: Player = new Player(() => (home.isOpen ? home.pattern : pattern), () => home.isOpen);
+const player: Player = new Player(() => (library.isOpen && library.heard ? library.heard.work : home.isOpen ? home.pattern : pattern), () => home.isOpen);
 player.kit = KITS.includes(settings.kit) ? settings.kit : '909';
 player.loop = settings.loop;
 /** Every drum knows its machine. New ones get the machine that was chosen last. */
@@ -195,7 +197,22 @@ function put(slot: Slot, w: Work) {
   if (slot === desk.slot) replace(w);
   keepDesk();
 }
+const saved = new Saved(localStorage);
+/** The heart: saves a copy, or removes it when these very notes are saved already. */
+function keepOrDrop(w: Work): string {
+  const was = saved.find(w);
+  if (was) return saved.remove(was.id) ? `${was.work.name} was removed from Saved. Tap the heart to save it again.` : 'This could not be removed.';
+  const s = saved.add(w);
+  return s ? `Saved as ${s.work.name}.` : 'The device has no room to save this. Remove a saved pattern first.';
+}
+const library: SavedSheet = new SavedSheet(saved, {
+  playing: () => player.playing, start: () => void player.play(), stop: () => player.stop(),
+  use(s, side) { put(side, structuredClone(s.work)); home.filled(side, s.work.name); },
+  closed: () => home.refresh(),
+});
 const home: Home = new Home({
+  isSaved: slot => !!saved.find(desk[slot]!), keep: slot => keepOrDrop(desk[slot]!), savedCount: () => saved.list.length,
+  library(target) { player.stop(); library.open(target); },
   desk: () => desk, save: keepDesk, playing: () => player.playing, play: () => $('#play').click(),
   open(slot) {
     desk.slot = slot;
@@ -241,6 +258,8 @@ function draw() {
   $('#style small').textContent = GENRES.find(g => g.styles.includes(made().style))?.name ?? '';
   $('#style b').textContent = STYLES[made().style].name;
   $<HTMLButtonElement>('#vary').disabled = !pattern.lanes.some(l => l.notes.length);
+  const filled = hasNotes(pattern), kept = filled && !!saved.find(pattern), h = $<HTMLButtonElement>('#save');
+  h.disabled = !filled; h.classList.toggle('kept', kept); h.setAttribute('aria-pressed', String(kept)); h.setAttribute('aria-label', kept ? 'Saved. Tap to remove' : 'Save');
   grid.draw();
   drawNote();
   drawPlayer();
@@ -270,8 +289,8 @@ function drawPlayer() {
 }
 
 let frame = 0;
-function follow() { if (home.isOpen) home.playhead(player.position); else grid.playhead(player.position); frame = player.playing ? requestAnimationFrame(follow) : 0; }
-player.onChange = () => { drawPlayer(); if (styleSheet.isOpen) styleSheet.draw(); if (home.isOpen) home.drawPlay(); if (!frame) follow(); };
+function follow() { if (library.isOpen) library.playhead(player.position); else if (home.isOpen) home.playhead(player.position); else grid.playhead(player.position); frame = player.playing ? requestAnimationFrame(follow) : 0; }
+player.onChange = () => { drawPlayer(); if (styleSheet.isOpen) styleSheet.draw(); if (home.isOpen) home.drawPlay(); if (library.isOpen) library.draw(); if (!frame) follow(); };
 player.onError = text => { const say = /909/.test(text) ? `${text[0].toUpperCase()}${text.slice(1)}.` : `No sound: ${text}. Tap Play again.`; status(say); home.say(say); };
 
 $('#menu').onclick = () => patternSheet.open();
@@ -280,11 +299,12 @@ $('#generate').onclick = () => { if (allLocked()) status('Every drum is locked. 
 $('#vary').onclick = () => {
   if (allLocked()) return status('Every drum is locked. Unlock one to change it.');
   // From the notes as they are now, so that edits by hand stay unless their half bar is replaced.
-  const r = made(), seed = newSeed(), next = variation(pattern.lanes.filter(l => !lockedLanes().includes(l)), r, seed), kept = lockedLanes();
+  const r = made(), seed = newSeed(), next = variation(pattern.lanes.filter(l => !lockedLanes().includes(l)), r, seed, lockedLanes()), kept = lockedLanes();
   // A second lane of the same drum stays as it is.
   replace({ ...pattern, lanes: pattern.lanes.flatMap((l, i) => (kept.includes(l) || pattern.lanes.findIndex(o => keyOf(o) === keyOf(l)) < i ? [l] : next.filter(n => keyOf(n) === keyOf(l)).slice(0, 1))).concat(next.filter(n => !pattern.lanes.some(l => keyOf(l) === keyOf(n)))), made: { ...r, variations: [...r.variations, seed] } });
   commit();
 };
+$('#save').onclick = () => { const text = keepOrDrop(pattern); draw(); status(text); };
 $('#home').onclick = () => { if (!player.playing || !home.playable()) player.stop(); home.show(); };
 $('#strip button').onclick = () => { settings.picture = !settings.picture; keep(); draw(); };
 /** Goes to the next note that may be wrong, in the middle of the view so that the picture above it can be compared. */

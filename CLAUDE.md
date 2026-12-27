@@ -29,7 +29,11 @@ Two patterns side by side like DJ decks, a crossfader between them. Far left is 
 - Hits that collide across patterns give way (`YIELD`); the number is shown on the screen.
 - A mix can have two lanes of one drum with different machines. Code that finds a lane by its drum must expect that.
 - After a mash, Generate and Variation go on in the style of the louder side.
-- Ideas for later: a list of favorites to pick decks from.
+
+## Saved patterns (`web/src/lib/saved.ts`, `web/src/ui/savedsheet.ts`, 0.8.0)
+- The heart in the grid and on the decks saves a copy, in localStorage. It is lit when these very notes, tempo and machines are saved already (`printOf`, the name does not count), and then a tap removes. A changed pattern is a new one; what was saved never changes from the grid.
+- The list plays a pattern, renames it, and puts it on deck A or B. Removing can be undone while the list is open.
+- Only on this device: deleting the app from the home screen deletes them. A backup file for the whole list does not exist yet.
 
 ## Decisions
 - Time is whole ticks, 960 per beat, never rounded to the grid. Quantize is only ever an explicit action.

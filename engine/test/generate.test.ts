@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { generate, problems, recipe, STYLES, TICKS_PER_BAR, type Pattern, type StyleId } from '../src/index.ts';
+import { generate, problems, recipe, STYLES, TICKS_PER_BAR, type Pattern, type StyleId, variation } from '../src/index.ts';
 
 const ids = Object.keys(STYLES) as StyleId[], seeds = Array.from({ length: 150 }, (_, i) => i * 7717 + 1);
 const make = (id: StyleId, seed: number, more = {}, keep: Pattern['lanes'] = []) => generate({ ...recipe(id, 2, seed), ...more }, 120, keep);
@@ -85,4 +85,12 @@ test('dubstep: the three styles differ in the way they should', () => {
   expect(kicks('deep140')).toBeLessThan(kicks('brostep'));
   expect(triplet('riddim')).toBeGreaterThan(0.4); expect(triplet('deep140')).toBeGreaterThan(0.2);
   for (const s of seeds) { const k = starts(make('riddim', s, { ...straight, bars: 4 }), 'kick'), bar = (b: number) => k.filter(t => Math.floor(t / TICKS_PER_BAR) === b).map(t => t % TICKS_PER_BAR); expect(bar(1)).toEqual(bar(0)); expect(bar(2)).toEqual(bar(0)); }
+});
+
+test('a variation changes something even when most drums are locked, and never makes a locked one', () => {
+  for (const id of ids) for (const s of seeds) {
+    const r = recipe(id, 2, s), p = generate(r, 120), free = p.lanes.slice(-1), held = p.lanes.slice(0, -1), next = variation(free, r, s + 3, held);
+    expect(next.some(l => held.some(h => h.drum === l.drum))).toBe(false);
+    if (id !== 'riddim') expect(JSON.stringify(next)).not.toBe(JSON.stringify(free));
+  }
 });

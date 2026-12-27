@@ -1,6 +1,7 @@
 import { handover, mash, PARTS, partOf, TICKS_PER_BAR, type Mashed, type PartId, type Pattern, type Side } from '@pattern-cloner/engine';
 import { hasNotes, type Desk, type Slot } from '../lib/store.ts';
 import { $, escape } from './dom.ts';
+import { about, heart } from './savedsheet.ts';
 import { Sheet } from './sheet.ts';
 
 export interface HomeHost {
@@ -13,6 +14,12 @@ export interface HomeHost {
   clear(s: Side): void;
   copy(from: Slot, to: Side): void;
   undo(s: Slot): void;
+  isSaved(s: Slot): boolean;
+  /** Saves or removes, and says what happened. */
+  keep(s: Slot): string;
+  savedCount(): number;
+  /** The list, to fill this deck or any. */
+  library(target: Side | null): void;
   finish(m: Mashed): void;
   playing(): boolean;
   play(): void;
@@ -32,8 +39,8 @@ export class Home {
   constructor(private readonly host: HomeHost, version: string) {
     this.sheet = new Sheet(`
     <p class="tip" role="status"><span></span><button class="undo" hidden>Undo</button></p>
-    <div class="decks">${SIDES.map(s => `<section class="deck ${s}" data-deck="${s}"><h3><i>${s.toUpperCase()}</i><b></b></h3><small></small><div></div></section>`).join('')}</div>
-    <section class="deck mixed"><h3><i>Mix</i><b></b></h3><small></small><div><button data-open="mix">Open</button><button data-copy="a" aria-label="Use the mix as A">To A</button><button data-copy="b" aria-label="Use the mix as B">To B</button></div></section>
+    <div class="decks">${SIDES.map(s => `<section class="deck ${s}" data-deck="${s}"><h3><i>${s.toUpperCase()}</i><b></b></h3><button class="heart" data-keep="${s}" hidden>${heart}</button><small></small><div></div></section>`).join('')}</div>
+    <section class="deck mixed"><h3><i>Mix</i><b></b></h3><small></small><div><button class="heart" data-keep="mix">${heart}</button><button data-open="mix">Open</button><button data-copy="a" aria-label="Use the mix as A">To A</button><button data-copy="b" aria-label="Use the mix as B">To B</button></div></section>
     <div class="parts"></div>
     <p class="info hint">Tap a part to keep it on one side. Tap again for the other side, and again to give it back to the fader.</p>
     <div class="actions mix">
@@ -44,6 +51,7 @@ export class Home {
     this.sheet.title = 'Pattern Cloner';
     this.sheet.root.classList.add('home');
     const v = document.createElement('small'); v.textContent = version.split(' ')[0]; $('.close', this.sheet.root).replaceWith(v);
+    const list = document.createElement('button'); list.className = 'list'; list.onclick = () => host.library(null); v.after(list);
     // There is nothing behind the first screen, so it does not close by itself.
     this.sheet.root.addEventListener('cancel', e => e.preventDefault());
     // Some browsers close it anyway at the second Escape.
@@ -58,9 +66,11 @@ export class Home {
     r.addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('button'), s = host.desk();
       if (!b) return;
-      const { open, another, clear, copy, part } = b.dataset;
+      const { open, another, clear, copy, part, keep, from } = b.dataset;
       this.message = '';
       if (open) return host.open(open as Slot);
+      if (from) return host.library(from as Side);
+      if (keep) { this.changed = null; this.message = host.keep(keep as Slot); return this.draw(); }
       if (b.classList.contains('play')) return host.play();
       if (b.classList.contains('do')) return host.finish(this.mashed);
       const did = (slot: Side, text: string) => { this.changed = { slot, text }; this.fill(); };
@@ -90,6 +100,9 @@ export class Home {
   close() { this.left = true; this.sheet.close(); }
   /** To the grid. */
   open(s: Slot) { this.host.open(s); }
+  /** A saved pattern was put on a deck. */
+  filled(slot: Side, name: string) { this.message = ''; this.changed = { slot, text: `${name} is on ${slot.toUpperCase()} now.` }; this.fill(); this.draw(); }
+  refresh() { this.fill(); this.draw(); }
   say(text: string) { this.message = text; if (this.isOpen) this.draw(); }
 
   private full(s: Slot) { return hasNotes(this.host.desk()[s]); }
@@ -112,23 +125,19 @@ export class Home {
       const w = s[side], full = this.full(side), d = $(`.deck.${side}`, r);
       d.classList.toggle('empty', !full); d.classList.toggle('next', side === next);
       $('b', d).textContent = full ? w!.name : 'Empty';
-      $('small', d).textContent = full ? this.about(w!) : 'No pattern yet';
+      $('small', d).textContent = full ? about(w!) : 'No pattern yet';
       $('div', d).innerHTML = full
         ? `<button data-open="${side}">Open</button>${w!.made ? `<button data-another="${side}">New</button>` : ''}<button class="clear" data-clear="${side}" aria-label="Empty deck ${side.toUpperCase()}">✕</button>`
-        : `<button data-open="${side}">Make pattern ${side.toUpperCase()}</button>`;
+        : this.host.savedCount() ? `<button data-open="${side}">Make ${side.toUpperCase()}</button><button class="from" data-from="${side}">Saved</button>` : `<button data-open="${side}">Make pattern ${side.toUpperCase()}</button>`;
     }
     const m = $('.mixed', r);
     m.hidden = !this.full('mix');
-    if (!m.hidden) { $('b', m).textContent = s.mix!.name; $('small', m).textContent = this.about(s.mix!); }
+    if (!m.hidden) { $('b', m).textContent = s.mix!.name; $('small', m).textContent = about(s.mix!); }
     const mini = (w: Pattern, side: Side, p: PartId) => {
       const end = w.bars * TICKS_PER_BAR, lanes = w.lanes.filter(l => l.notes.length && partOf(l) === p), h = 100 / Math.max(1, lanes.length);
       return `<span class="mini ${side}" style="--bars:${w.bars}">${lanes.map((l, i) => l.notes.map(n => `<i style="left:${(n.start / end * 100).toFixed(2)}%;width:${Math.min(100 - n.start / end * 100, n.length / end * 100).toFixed(2)}%;top:${i * h}%;height:${h}%;opacity:${(0.45 + n.velocity / 127 * 0.55).toFixed(2)}"></i>`).join('')).join('')}<u hidden></u></span>`;
     };
     $('.parts', r).innerHTML = handover(a, b, s).parts.map(p => `<button class="part c${Object.keys(PARTS).indexOf(p)}" data-part="${p}">${mini(a, 'a', p)}<span class="who"><b>${escape(PARTS[p].name)}</b><small></small></span>${mini(b, 'b', p)}</button>`).join('');
-  }
-  private about(w: Pattern) {
-    const kits = [...new Set(w.lanes.filter(l => l.notes.length).flatMap(l => l.kit ?? []))];
-    return `${w.bpm} BPM · ${w.bars} ${w.bars === 1 ? 'bar' : 'bars'}${kits.length ? ` · ${kits.join('+')}` : ''}`;
   }
 
   draw() {
@@ -144,6 +153,8 @@ export class Home {
       $('small', b).textContent = side === 'both' ? 'A + B' : `${side === 'a' ? '◂ A' : 'B ▸'}${silent ? ' silent' : ''}`;
       b.setAttribute('aria-label', `${PARTS[p].name}, from ${side === 'both' ? 'A and B in turns' : side.toUpperCase()}${pin ? ', kept there' : ''}`);
     });
+    r.querySelectorAll<HTMLElement>('[data-keep]').forEach(b => { const k = b.dataset.keep as Slot, on = this.full(k) && this.host.isSaved(k); b.hidden = !this.full(k); b.classList.toggle('kept', on); b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? 'Saved. Tap to remove' : 'Save'); });
+    $('.list', this.sheet.root).textContent = `Saved${this.host.savedCount() ? ` (${this.host.savedCount()})` : ''}`;
     const fader = $<HTMLInputElement>('.fader input', r);
     fader.value = String(both ? x : one === 'a' ? 0 : one === 'b' ? 100 : 50);
     fader.disabled = !both;

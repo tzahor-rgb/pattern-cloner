@@ -55,10 +55,10 @@ const keyOf = (l: Lane) => l.drum ?? l.name;
 const text = (l: Lane[]) => JSON.stringify(l.map(x => [x.drum, x.notes.map(n => n.start)]));
 
 /** Changes about a quarter of a pattern and stays in its style. Always changes something, unless there is no lane. */
-export function variation(lanes: Lane[], r: Recipe, seed: number): Lane[] {
-  const before = text(lanes);
+export function variation(lanes: Lane[], r: Recipe, seed: number, /** Drums that are locked: nothing is made for them, so that the change lands on another. */ held: Lane[] = []): Lane[] {
+  const skip = new Set(held.map(keyOf)), before = text(lanes);
   let out = lanes;
-  for (let i = 0; i < 20 && text(out) === before; i++) out = vary(lanes, draw(r, seed + i * 7919), r.bars, seed + i);
+  for (let i = 0; i < 20 && text(out) === before; i++) out = vary(lanes, draw(r, seed + i * 7919).filter(l => !skip.has(keyOf(l))), r.bars, seed + i);
   return out;
 }
 
