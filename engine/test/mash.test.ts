@@ -3,8 +3,8 @@ import { generate, handover, mixNumber, lane, mash, mashBars, PARTS, partOf, pro
 
 const make = (style: StyleId, seed: number, bars = 2): Pattern => { const p = generate({ ...recipe(style, bars, seed) }, STYLES[style].bpm); for (const l of p.lanes) l.kit = STYLES[style].kit; return p; };
 const set = (x: number, more: Partial<MashSettings> = {}): MashSettings => ({ x, pins: {}, seed: 0, ...more });
-const styles: StyleId[] = ['trap', 'deepHouse', 'glitch', 'deep140', 'brostep', 'riddim', 'boomBap', 'drill', 'lofi', 'peakTime', 'minimal', 'dubTechno', 'acid', 'industrial', 'techHouse', 'chicago', 'afroHouse', 'ukGarage', 'jungle', 'liquid', 'neurofunk'];
-function* pairs() { for (let i = 0; i < 126; i++) yield [make(styles[i % 21], i), make(styles[(i + 1 + (i >> 2) % 20) % 21], i + 500, [1, 2, 4][i % 3])] as const; }
+const styles: StyleId[] = ['trap', 'deepHouse', 'glitch', 'deep140', 'brostep', 'riddim', 'boomBap', 'drill', 'lofi', 'peakTime', 'minimal', 'dubTechno', 'acid', 'industrial', 'techHouse', 'chicago', 'afroHouse', 'ukGarage', 'jungle', 'liquid', 'neurofunk', 'drillBass', 'ambient', 'electro'];
+function* pairs() { for (let i = 0; i < 144; i++) yield [make(styles[i % 24], i), make(styles[(i + 1 + (i >> 2) % 23) % 24], i + 500, [1, 2, 4][i % 3])] as const; }
 const has = (p: Pattern, part: PartId) => p.lanes.some(l => l.notes.length && partOf(l) === part);
 const repeat = (p: Pattern, bars: number) => p.lanes.map(l => ({ ...l, notes: Array.from({ length: bars / p.bars }, (_, i) => l.notes.map(n => ({ ...n, start: n.start + i * p.bars * TICKS_PER_BAR }))).flat() }));
 

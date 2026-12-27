@@ -4,7 +4,7 @@ Makes drum patterns by genre and style, and exports them as MIDI for Ableton Liv
 
 **App:** https://tzahor-rgb.github.io/pattern-cloner/
 
-Styles so far: Trap, Boom Bap, Drill, Lo-fi, Deep House, Tech House, Chicago, Afro House, UK Garage, Jungle, Liquid, Neurofunk, Peak Time, Minimal, Dub Techno, Acid, Industrial, Glitch (IDM), and Deep 140, Brostep and Riddim (Dubstep). Generate, vary, lock drums, mix two patterns with a crossfader (Mash), edit in the grid, hear with a 707, 808 or 909 kit, export. Works offline, without any AI service.
+Styles so far: Trap, Boom Bap, Drill, Lo-fi, Deep House, Tech House, Chicago, Afro House, UK Garage, Jungle, Liquid, Neurofunk, Drill'n'Bass, Ambient, Electro, Peak Time, Minimal, Dub Techno, Acid, Industrial, Glitch (IDM), and Deep 140, Brostep and Riddim (Dubstep). Generate, vary, lock drums, mix two patterns with a crossfader (Mash), edit in the grid, hear with a 707, 808 or 909 kit, export. Works offline, without any AI service.
 
 The app began as a tool that reads patterns from screenshots. That part (`engine/src/vision`, `web/src/ui/importsheet.ts`) is paused and not shown.
 

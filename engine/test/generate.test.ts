@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { generate, problems, recipe, STYLES, TICKS_PER_BAR, type Pattern, type StyleId, variation } from '../src/index.ts';
+import { generate, GENRES, problems, recipe, STYLES, TICKS_PER_BAR, type Pattern, type StyleId, variation } from '../src/index.ts';
 
 const ids = Object.keys(STYLES) as StyleId[], seeds = Array.from({ length: 150 }, (_, i) => i * 7717 + 1);
 const make = (id: StyleId, seed: number, more = {}, keep: Pattern['lanes'] = []) => generate({ ...recipe(id, 2, seed), ...more }, 120, keep);
@@ -142,3 +142,16 @@ test('drum and bass: snare on 2 and 4, and a break that starts on the one', () =
     for (let b = 0; b < 4; b++) expect(loud).toContain(b * TICKS_PER_BAR + 960);
   }
 });
+
+test('electro has its backbeat, ambient stays quiet, drill and bass is faster than sixteenths', () => {
+  let fast = 0;
+  for (const s of seeds) {
+    const e = make('electro', s, { ...straight, bars: 4 });
+    for (let b = 0; b < 4; b++) expect(starts(e, 'snare')).toContain(b * TICKS_PER_BAR + 960);
+    for (let b = 0; b < 3; b++) expect(starts(e, 'snare')).toContain(b * TICKS_PER_BAR + 2880);
+    for (const l of make('ambient', s, { bars: 4 }).lanes) for (const n of l.notes) expect(n.velocity).toBeLessThan(105);
+    if (make('drillBass', s, straight).lanes.some(l => l.notes.some((n, i) => i && n.start - l.notes[i - 1].start < 150))) fast++;
+  }
+  expect(fast / seeds.length).toBeGreaterThan(0.9);
+});
+test('every style belongs to one genre', () => { expect(GENRES.flatMap(g => g.styles).sort()).toEqual([...ids].sort()); });
