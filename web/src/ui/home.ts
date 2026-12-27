@@ -48,9 +48,9 @@ export class Home {
       <label class="fader"><b>A</b><input type="range" min="0" max="100" step="1" aria-label="Crossfader"><b>B</b></label>
       <div><button class="play"></button><button class="shuffle">Shuffle</button><button class="share do">Mash</button></div></div>`);
     const r = this.sheet.body, fader = $<HTMLInputElement>('.fader input', r);
-    this.sheet.title = 'Pattern Cloner';
+    this.sheet.title = 'Patterner 27';
     this.sheet.root.classList.add('home');
-    const v = document.createElement('small'); v.textContent = version.split(' ')[0]; $('.close', this.sheet.root).replaceWith(v);
+    const v = document.createElement('small'); v.textContent = 'v' + version.split(' ')[0]; $('.close', this.sheet.root).replaceWith(v);
     const list = document.createElement('button'); list.className = 'list'; list.onclick = () => host.library(null); v.after(list);
     // There is nothing behind the first screen, so it does not close by itself.
     this.sheet.root.addEventListener('cancel', e => e.preventDefault());

@@ -23,3 +23,4 @@ dist
 # The app's own icons and test sounds.
 !web/public/*.png
 !web/public/kits/**/*.wav
+checks/out

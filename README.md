@@ -1,4 +1,6 @@
-# Pattern Cloner
+# Patterner 27
+
+Called Pattern Cloner until 1.0.0. The repository and its address keep that name, because the work of the user is stored under it.
 
 Makes drum patterns by genre and style, and exports them as MIDI for Ableton Live. Installable web app for iPhone Safari. Everything stays on the device.
 
@@ -11,13 +13,19 @@ The app began as a tool that reads patterns from screenshots. That part (`engine
 | Folder | What |
 |---|---|
 | `engine/` | Pattern model, generator, MIDI and the paused recognition. Runs in browsers and in Node.js |
-| `packages/live-set/` | Writes Ableton Live Sets. Shared with [LoopSketch](https://github.com/tzahor-rgb/loopsketch) |
+| `packages/live-set/` | Writes Ableton Live Sets. Shared with [Sketcher 27](https://github.com/tzahor-rgb/loopsketch) |
 | `packages/mp3/` | A small MP3 encoder (mono, 48 kHz, 192 kbit/s), written for this app |
 | `web/` | The iPhone app |
 | `desktop/` | Placeholder for a Max for Live device |
+| `checks/` | Clicks through the built app in Chromium: `node checks/run.mjs` |
 | `docs/pattern-file.md` | The pattern file format |
 
 `npm ci`, then `npm test`, `npm run dev` or `npm run build`. A push to `main` tests, builds and publishes.
+
+## When something breaks
+- [Help for the user, in Hebrew](https://tzahor-rgb.github.io/pattern-cloner/help.html), also inside the app.
+- [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) for developers and AI assistants.
+- Every version is kept in [Releases](https://github.com/tzahor-rgb/pattern-cloner/releases): finished app, source, history and build tools.
 
 ## Third-party licenses
 

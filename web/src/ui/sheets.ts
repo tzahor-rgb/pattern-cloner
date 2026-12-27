@@ -105,7 +105,7 @@ export class PatternSheet {
       <section><h2>Length</h2><div class="stepper"><button class="less" aria-label="Fewer bars">−</button><output></output><button class="more" aria-label="More bars">+</button></div><button class="wide double">Double, with a copy of all notes</button><p class="remarks" role="status"></p></section>
       <section><h2>Start over</h2><div class="two"><button class="new">New pattern</button><button class="demo">Test pattern</button></div><label class="pick wide">Open a pattern file<input type="file" accept=".json,application/json"></label><p class="info">Replaces the current pattern. Undo brings it back. To keep it, export it as a pattern file first.</p></section>
       <section class="reading"><h2>Reading report</h2><pre class="report"></pre><div class="two"><button class="share">Share</button><button class="copy">Copy</button></div><p class="info">Counts what you corrected after the import. Correct every note first; then the numbers show how well the picture was read.</p></section>
-      <p class="info">Pattern Cloner ${escape(version)}. Notes are saved on this device after every change. <a href="./licenses.txt" target="_blank">Licenses</a></p>`);
+      <p class="info">Patterner 27 v${escape(version)}. Notes are saved on this device after every change. <a href="./help.html">Help</a> · <a href="./rescue.html">Rescue</a> · <a href="./licenses.txt" target="_blank">Licenses</a></p>`);
     const r = this.sheet.body, name = $<HTMLInputElement>('.name', r), file = $<HTMLInputElement>('input[type=file]', r), say = (t: string) => { $('.remarks', r).textContent = t; };
     this.sheet.title = 'Pattern';
     name.onchange = () => { host.rename(name.value.trim() || 'Pattern'); this.draw(); };

@@ -4,10 +4,10 @@ import type { Work } from './store.ts';
 
 const VERSION = 1;
 export const writeBackup = (list: SavedPattern[]) => JSON.stringify({ format: BACKUP, version: VERSION, saved: list });
-/** "Pattern_Cloner_backup_2026-12-27_14_patterns.json", with the date on this device. */
+/** "Patterner_27_backup_2026-12-27_14_patterns.json", with the date on this device. */
 export function backupName(count: number, d = new Date()): string {
   const two = (n: number) => String(n).padStart(2, '0');
-  return `Pattern_Cloner_backup_${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${count}_${count === 1 ? 'pattern' : 'patterns'}.json`;
+  return `Patterner_27_backup_${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}_${count}_${count === 1 ? 'pattern' : 'patterns'}.json`;
 }
 
 const number = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x), share = (x: unknown) => number(x) && x >= 0 && x <= 1;

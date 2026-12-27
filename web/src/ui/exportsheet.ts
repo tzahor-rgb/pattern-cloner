@@ -18,7 +18,7 @@ export class ExportSheet {
       <button data-kind="separate"><b>Separate MIDI</b><span>One file per drum</span></button>
       <button data-kind="whole"><b>One MIDI file</b><span>Kick on C1, for a Drum Rack</span></button>
       <button data-kind="live"><b>Ableton Live Set</b><span>.als with MIDI clips only</span></button>
-      <button data-kind="json"><b>Pattern file</b><span>JSON, for Pattern Cloner</span></button></div></section>
+      <button data-kind="json"><b>Pattern file</b><span>JSON, for Patterner 27</span></button></div></section>
     <section><h2>Sound</h2><button class="mp3"><b>MP3 of all drums together</b><span>One or more parts in one file, to listen to</span></button></section>
     <section data-for="note"><h2>Note of separate drums</h2>${seg('separateNote', [['c3', 'C3 (Simpler)'], ['rack', 'Drum Rack note']])}</section>
     <section data-for="live"><h2>Tracks in the Live Set</h2>${seg('liveTracks', [['drums', 'One per drum'], ['one', 'Whole pattern on one']])}</section>

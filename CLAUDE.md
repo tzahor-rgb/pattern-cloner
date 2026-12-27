@@ -1,4 +1,6 @@
-# Pattern Cloner
+# Patterner 27 (Pattern Cloner until 1.0.0)
+
+**The owner renamed both apps at 1.0.0: this one is Patterner 27, LoopSketch is Sketcher 27.** Only what the user sees has the new names. Repositories, addresses, storage keys, package names and file formats keep the old ones, or the work on the phone would be lost. When something is broken, start with `TROUBLESHOOTING.md`.
 
 Makes drum patterns by genre and style and exports them as MIDI for Ableton Live 12.4. **How it sounds to the owner decides.**
 Until 0.3.1 this was a tool that reads patterns from screenshots. The owner changed direction; recognition is paused and hidden (`engine/src/vision`, `web/src/ui/{importsheet,viewer,recordingcheck}.ts` are not in the app), but its code and tests stay.
@@ -45,6 +47,13 @@ Two patterns side by side like DJ decks, a crossfader between them. Far left is 
 - The first frame carries delay and padding behind the tag name `LAME`, because decoders look only for that. ffmpeg, mpg123 and Chromium then give back exactly the input, to the sample. What Safari does with it is unknown; LoopSketch cuts the silence itself when the browser did not.
 - Everything is mono because all kits are. The render has the player's levels and chokes, but its own limiter: the compressor of Web Audio would add delay and gain.
 - The file name has "Drums" and the BPM, which LoopSketch reads.
+
+## Keeping it alive (1.0.0, the owner's wish)
+- `TROUBLESHOOTING.md` for developers, `web/public/help.html` for the owner in Hebrew. Keep both true when something changes. Sketcher 27 has the same files.
+- `web/src/rescue.html` saves the work, repairs and reports without any code of the app. It reads the storage itself, so it must follow every change of a storage format.
+- `main.ts` sets `data-started` in its last line; without it the splash says that the app did not start.
+- `deploy.yml` puts every new version number into a GitHub release with `scripts/archive.sh`.
+- `checks/` are the screen checks. Run them all before a release.
 
 ## Decisions
 - Both apps open with a short splash (logo, name, version; inline in `index.html`), so that the owner can tell a new start from a window that was still open. It must never show when the app only comes back to the front. While it is up, `html.starting` hides dialogs, because they lie above everything.

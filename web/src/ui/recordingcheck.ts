@@ -37,7 +37,7 @@ export class RecordingCheck {
     const input = $<HTMLInputElement>('input', this.sheet.body);
     input.disabled = true;
     this.lines = [];
-    this.say(`Pattern Cloner recording check\n${navigator.userAgent}`);
+    this.say(`Patterner 27 recording check\n${navigator.userAgent}`);
     this.say(`File: ${(file.size / 1e6).toFixed(1)} MB, ${file.type || 'unknown type'}`);
     this.say(`WebCodecs: video ${'VideoDecoder' in window ? 'yes' : 'no'}, audio ${'AudioDecoder' in window ? 'yes' : 'no'}`);
     const step = async (name: string, f: () => Promise<string>) => {

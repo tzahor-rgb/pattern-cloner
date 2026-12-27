@@ -1,6 +1,6 @@
 {
-  "name": "Pattern Cloner",
-  "short_name": "Pattern Cloner",
+  "name": "Patterner 27",
+  "short_name": "Patterner 27",
   "description": "Makes drum patterns by genre and exports them as MIDI",
   "start_url": "./",
   "scope": "./",

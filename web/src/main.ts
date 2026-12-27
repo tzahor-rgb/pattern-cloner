@@ -18,7 +18,7 @@ import './style.css';
 
 declare const __APP_VERSION__: string;
 const splash = document.querySelector('#splash small');
-if (splash) splash.textContent = __APP_VERSION__.split(' ')[0];
+if (splash) splash.textContent = `v${__APP_VERSION__.split(' ')[0]}`;
 
 $('#app').innerHTML = `
   <header>
@@ -163,7 +163,7 @@ const patternSheet = new PatternSheet({
     if (!pattern.source) return null;
     const all = compare(pattern, { lanes: pattern.source.read }), sum = (f: (d: typeof all[0]) => number) => all.reduce((n, d) => n + f(d), 0), at = (t: number) => `${Math.floor(t / TICKS_PER_BAR) + 1}.${Math.floor(t / 960) % 4 + 1}.${Math.floor((t % 960) / 240) + 1}`;
     const line = (name: string, right: number, missed: number, extra: number, moved: number) => `${name}: ${right} right, ${missed} missed, ${extra} extra, ${moved} misplaced`;
-    return [`Pattern Cloner ${__APP_VERSION__}`, line('All', sum(d => d.right), sum(d => d.missed.length), sum(d => d.extra.length), sum(d => d.moved.length)),
+    return [`Patterner 27 v${__APP_VERSION__}`, line('All', sum(d => d.right), sum(d => d.missed.length), sum(d => d.extra.length), sum(d => d.moved.length)),
       ...all.flatMap(d => [line(d.name, d.right, d.missed.length, d.extra.length, d.moved.length), ...(d.missed.length ? [`  missed at ${d.missed.map(at).join(', ')}`] : []), ...(d.extra.length ? [`  extra at ${d.extra.map(at).join(', ')}`] : []), ...(d.moved.length ? [`  misplaced at ${d.moved.map(m => at(m.to)).join(', ')}`] : [])])].join('\n');
   },
 }, __APP_VERSION__);
@@ -408,3 +408,5 @@ player.preload();
 void tidyPictures((['a', 'b', 'mix'] as const).flatMap(k => desk[k]?.source?.pictures.map(q => q.id) ?? []));
 draw();
 home.show();
+// For index.html: everything above worked. Must stay the last line.
+document.documentElement.dataset.started = '';

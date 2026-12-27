@@ -44,5 +44,5 @@ test('damaged and foreign files', () => {
 test('counts what is in no backup, and names the file', () => {
   const store = memory(), s = new Saved(store); s.add(make('trap', 1)); expect(s.exposed).toBe(1);
   s.backedUp(s.list); expect(s.exposed).toBe(0); s.add(make('trap', 2)); expect(new Saved(store).exposed).toBe(1);
-  expect(backupName(14, new Date(2026, 0, 5))).toBe('Pattern_Cloner_backup_2026-01-05_14_patterns.json');
+  expect(backupName(14, new Date(2026, 0, 5))).toBe('Patterner_27_backup_2026-01-05_14_patterns.json');
 });
