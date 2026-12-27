@@ -1,6 +1,7 @@
 import type { Drum, Lane, Pattern } from '@pattern-cloner/engine';
 import { chokeGroup, KITS, LEVEL, soundFor, soundsOf, velocityGain, type KitId } from '../kits/kits.ts';
 import { DRUMS_909, synth909 } from '../kits/synth909.ts';
+import type { Samples } from './render.ts';
 import { Sequencer } from './sequencer.ts';
 
 /** Notes are handed to the audio clock this long ahead. A change is heard after at most this time. */
@@ -108,6 +109,12 @@ export class Player {
     return k;
   }
   private readonly loaded = new Map<KitId, Sounds>();
+  /** The sounds of some machines as plain numbers at `RATE`, for an MP3. Fails when one cannot be loaded. */
+  async samples(kits: KitId[]): Promise<Samples> {
+    const out: Samples = {};
+    for (const k of kits) for (const [drum, s] of Object.entries(await this.load(k))) out[`${k}/${drum}`] = { x: s.buffer.getChannelData(0).slice(), scale: s.scale };
+    return out;
+  }
 
   private hit(lane: Lane, velocity: number, time: number) {
     // Until a machine is loaded, or when it cannot be, the 909 stands in: it needs no files.

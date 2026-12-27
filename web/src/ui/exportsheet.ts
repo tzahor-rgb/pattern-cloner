@@ -19,18 +19,20 @@ export class ExportSheet {
       <button data-kind="whole"><b>One MIDI file</b><span>Kick on C1, for a Drum Rack</span></button>
       <button data-kind="live"><b>Ableton Live Set</b><span>.als with MIDI clips only</span></button>
       <button data-kind="json"><b>Pattern file</b><span>JSON, for Pattern Cloner</span></button></div></section>
+    <section><h2>Sound</h2><button class="mp3"><b>MP3 of all drums together</b><span>One or more parts in one file, to listen to</span></button></section>
     <section data-for="note"><h2>Note of separate drums</h2>${seg('separateNote', [['c3', 'C3 (Simpler)'], ['rack', 'Drum Rack note']])}</section>
     <section data-for="live"><h2>Tracks in the Live Set</h2>${seg('liveTracks', [['drums', 'One per drum'], ['one', 'Whole pattern on one']])}</section>
     <section><h2 class="count"></h2><p class="remarks"></p><div class="files"></div></section>
     <div class="actions"><p class="status" role="status"></p><div><button class="share">Share</button><button class="zip">Share as ZIP</button></div></div>`);
 
-  constructor(private readonly pattern: () => Pattern, setBpm: (bpm: number) => void) {
+  constructor(private readonly pattern: () => Pattern, setBpm: (bpm: number) => void, mp3: () => void) {
     const r = this.sheet.body;
+    $('.mp3', r).onclick = mp3;
     this.sheet.title = 'Export';
     this.showTempo = tempo(r, () => pattern().bpm, bpm => { setBpm(bpm); void this.refresh(); });
     r.addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest('button');
-      if (!b) return;
+      if (!b || b.classList.contains('mp3')) return;
       const c = this.choice, key = b.parentElement?.dataset.key, kind = b.dataset.kind as 'live' | undefined;
       if (b.dataset.file) void this.share([this.ready!.files[Number(b.dataset.file)]]);
       else if (kind) { c[kind] = !c[kind]; void this.refresh(); }

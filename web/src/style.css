@@ -148,6 +148,14 @@ main { flex: 1; min-height: 0; overscroll-behavior: contain; }
 .kinds button { text-align: left; padding: 10px 12px; }
 .kinds b, .kinds span { display: block; }
 .kinds span { font-size: 13px; line-height: 1.3; font-weight: 400; opacity: .75; }
+button.mp3 { width: 100%; text-align: left; padding: 10px 12px; } .mp3 b, .mp3 span { display: block; } .mp3 span { font-size: 13px; font-weight: 400; opacity: .75; }
+.song { display: grid; gap: 8px; margin: 0; padding: 0; } .tempo + .remarks { margin: 8px 0 0; }
+.song li { display: grid; grid-template-columns: 34px minmax(0, 1fr) 44px 44px; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); list-style: none; }
+.song li > b { font-size: 22px; text-align: center; color: var(--accent); } .song .what { min-width: 0; } .song .what span, .song .what small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .song .what span { font-weight: 600; } .song small, .add small { font-size: 13px; color: var(--dim); }
+.song li > button { padding: 0; min-width: 0; } .song .long { grid-column: 1 / -1; display: grid; grid-template-columns: 56px 1fr 56px; gap: 6px; align-items: center; text-align: center; font-variant-numeric: tabular-nums; }
+.add { display: grid; gap: 6px; } .add button { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; padding: 8px 12px; } .add span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .add small { flex: none; }
+.total { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; } .heard { width: 100%; }
+.actions.one div { grid-template-columns: 1fr; } .actions progress { width: 100%; height: 6px; accent-color: var(--accent); }
 .remarks { color: var(--accent); font-size: 14px; }
 .remarks:not(:empty) { margin-bottom: 8px; }
 .files { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 6px; }

@@ -9,6 +9,7 @@ import { ExportSheet } from './ui/exportsheet.ts';
 import { Grid, type Selection } from './ui/grid.ts';
 import { Home } from './ui/home.ts';
 import { AddSheet, GridSheet, LaneSheet, PatternSheet, STEPS } from './ui/sheets.ts';
+import { SongSheet } from './ui/songsheet.ts';
 import { StyleSheet } from './ui/stylesheet.ts';
 import { heart, SavedSheet } from './ui/savedsheet.ts';
 import { printOf, Saved } from './lib/saved.ts';
@@ -166,7 +167,13 @@ const patternSheet = new PatternSheet({
 }, __APP_VERSION__);
 const setBpm = (bpm: number) => { pattern.bpm = bpm; commit(); };
 const showTempo = tempo($('#tools'), () => pattern.bpm, setBpm);
-const exportSheet = new ExportSheet(() => pattern, setBpm);
+const songSheet: SongSheet = new SongSheet({
+  open: () => desk.slot,
+  /** Everything that can be a part: the decks first, then the saved ones. */
+  choices: () => [...(['a', 'b', 'mix'] as const).flatMap(k => (hasNotes(desk[k]) ? [{ id: k as string, tag: k === 'mix' ? 'Mix' : `Deck ${k.toUpperCase()}`, work: desk[k]! }] : [])), ...saved.list.map(s => ({ id: s.id, tag: 'Saved', work: s.work }))],
+  samples: kits => player.samples(kits), kit: () => player.kit, quiet: () => player.stop(),
+});
+const exportSheet = new ExportSheet(() => pattern, setBpm, () => songSheet.open());
 
 const styleSheet = new StyleSheet({
   recipe: () => shown(), mixed: () => (pattern.blend ? namesOf(pattern) : null), playing: () => player.playing,

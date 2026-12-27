@@ -7,6 +7,7 @@ The owner works from an iPhone: reply in Hebrew, code and UI text in English, ne
 ## Structure
 - `engine/`: pattern model, drums, `arrange` (repeat, split, note mapping), MIDI writer, pattern file, `vision/` (recognition from pictures), `compare`. No DOM, no Node APIs, no dependencies. `tsconfig.json` leaves the DOM types out to enforce this. Imports end in `.ts`, so Node runs the source directly.
 - `packages/live-set/`: XML of a Live Set (audio tracks, MIDI tracks, locators). **LoopSketch uses it too**: it keeps a copy in `vendor/live-set/`, made by `scripts/vendor-live-set.mjs` there from a pinned commit of this repository. Change it here only, then update the pin there and run its tests.
+- `packages/mp3/`: MP3 encoder. No DOM, no dependencies.
 - `web/`: the PWA. Plain TypeScript, no framework. `desktop/`: README only, for a later Max for Live device.
 
 ## Generator (`engine/src/generate/`)
@@ -36,6 +37,14 @@ Two patterns side by side like DJ decks, a crossfader between them. Far left is 
 - The heart in the grid and on the decks saves a copy, in localStorage. It is lit when these very notes, tempo and machines are saved already (`printOf`, the name does not count), and then a tap removes. A changed pattern is a new one; what was saved never changes from the grid.
 - The list plays a pattern, renames it, and puts it on deck A or B. Removing can be undone while the list is open.
 - Only on this device: deleting the app from the home screen deletes them. So `web/src/lib/backup.ts` writes the whole list to one JSON file and reads it back (0.14.0), with recipes and mixes. Restoring only ever adds: the same notes are not added twice, equal names get a number, and Undo takes it back. A single pattern file can be restored too. What is in no backup yet is counted. The decks are not in the backup.
+
+## MP3 (`packages/mp3`, `web/src/audio/render.ts`, `web/src/ui/songsheet.ts`, 0.15.0)
+- The owner wants one long MP3 (2-3 minutes) of all drums with the sounds of the app, parts A, B, C, D in one file, as a rough reference to load into LoopSketch. The real work in Live is done with the MIDI. No WAV.
+- A song is a list of decks and saved patterns, each with its bars, at one tempo. It is only for the MP3. At most 128 bars and 5 minutes, the same limits as LoopSketch (`MAX_SECONDS`, `MAX_LOOP_BARS` there, raised in its 0.7.3 for this).
+- Every ready encoder is LAME or Shine (LGPL), so this one is our own. Do not add mpg123-decoder or the like to the tests either: it holds LGPL code. The tests use `ffmpeg` when the machine has it.
+- The first frame carries delay and padding behind the tag name `LAME`, because decoders look only for that. ffmpeg, mpg123 and Chromium then give back exactly the input, to the sample. What Safari does with it is unknown; LoopSketch cuts the silence itself when the browser did not.
+- Everything is mono because all kits are. The render has the player's levels and chokes, but its own limiter: the compressor of Web Audio would add delay and gain.
+- The file name has "Drums" and the BPM, which LoopSketch reads.
 
 ## Decisions
 - A pattern that gets longer is never left with a hole (the owner's rule): `setBars` goes on with its round, also from the style screen. Only Generate, style and sliders make new notes.
