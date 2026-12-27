@@ -16,8 +16,8 @@ The owner works from an iPhone: reply in Hebrew, code and UI text in English, ne
 - `variation` takes about a quarter of the half bars from another pattern of the same style, from the notes as they are now. Locked drums (`locked` in `Work`) are never touched.
 - `made` (the recipe) and `locked` stay in localStorage and are not in the pattern file.
 - To add a style: function in `styles.ts`, entry in `STYLES` and `GENRES`, a test of what must always be true for it.
-- Done: Trap, Boom Bap, Drill, Lo-fi; Deep House; Deep 140, Brostep, Riddim; Glitch. Next: Tech, Chicago, Afro, UK Garage; Peak Time, Minimal, Dub, Acid, Industrial techno; Drill'n'Bass, Ambient, Electro IDM; Jungle, Liquid, Neurofunk.
-- From tutorials: boom bap about 93 BPM with kicks on eighths 1, 4, 6, snare on 2 and 4, swing 54-58 %; drill hats on sixteenths 1, 4, 7, 9, 12, 15 and snare on beat 3, then beat 4; lo-fi 70-90 BPM, simple and swung. Drill kicks, ghosts, fills and the late lo-fi snare come from general knowledge.
+- Done: Trap, Boom Bap, Drill, Lo-fi; Deep House; Peak Time, Minimal, Dub Techno, Acid, Industrial; Deep 140, Brostep, Riddim; Glitch. Next: Tech, Chicago, Afro, UK Garage; Drill'n'Bass, Ambient, Electro IDM; Jungle, Liquid, Neurofunk.
+- From tutorials: boom bap about 93 BPM with kicks on eighths 1, 4, 6, snare on 2 and 4, swing 54-58 %; drill hats on sixteenths 1, 4, 7, 9, 12, 15 and snare on beat 3, then beat 4; lo-fi 70-90 BPM, simple and swung. Techno: peak time 126-132 BPM, hat on every offbeat, sixteenth hats, 909 ride, claps optional; dub techno moves by delay and not by swing; Jeff Mills style 909 at 137 BPM. Tempo of the other techno styles, the odd counts, toms and fills are general knowledge. Drill kicks, ghosts, fills and the late lo-fi snare come from general knowledge.
 - Dubstep: 140, kick on 1, backbeat on 3 and the triplet kick between them are in several tutorials. Hats, percussion, fills and what sets the three apart come from general knowledge.
 
 ## Mash (`engine/src/mash.ts`, `web/src/ui/home.ts`; the owner's idea, meant to set the app apart)

@@ -110,3 +110,18 @@ test('drill: hats in threes, snare on beat 3, then on beat 4', () => {
     for (const k of [0, 3, 8, 11]) expect(hats).toContain(k * 240);
   }
 });
+
+test('techno: kick on every beat outside the fills', () => {
+  for (const id of ['peakTime', 'minimal', 'dubTechno', 'acid', 'industrial'] as const) for (const s of seeds) {
+    const p = make(id, s, { ...straight, bars: 4 }), kick = starts(p, 'kick');
+    for (let beat = 0; beat < 12; beat++) expect(kick).toContain(beat * 960);
+    if (id === 'peakTime' || id === 'acid') for (let beat = 0; beat < 12; beat++) expect(starts(p, 'openHat')).toContain(beat * 960 + 480);
+  }
+});
+test('dub techno: echoes get quieter', () => {
+  for (const s of seeds) {
+    const p = make('dubTechno', s, { ...straight, density: 0 }), l = p.lanes.find(x => ['rim', 'claves', 'highConga'].includes(x.drum!))!;
+    expect(l.notes.length).toBeGreaterThan(1);
+    expect(Math.min(...l.notes.map(n => n.velocity))).toBeLessThan(l.notes[0].velocity);
+  }
+});
