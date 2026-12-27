@@ -133,3 +133,12 @@ test('house: kick on every beat outside the fills, and garage skips beat 3', () 
     for (let b = 0; b < 4; b++) { expect(kick).not.toContain(b * TICKS_PER_BAR + 1920); for (const beat of [1, 3]) expect(starts(p, 'snare')).toContain(b * TICKS_PER_BAR + beat * 960); }
   }
 });
+
+test('drum and bass: snare on 2 and 4, and a break that starts on the one', () => {
+  for (const s of seeds) {
+    for (const id of ['liquid', 'neurofunk'] as const) { const p = make(id, s, { ...straight, bars: 4 }), kick = starts(p, 'kick'), snare = starts(p, 'snare'); for (let b = 0; b < 4; b++) for (const beat of [1, 3]) { expect(kick).not.toContain(b * TICKS_PER_BAR + beat * 960); if (b < 3 || beat === 1) expect(snare).toContain(b * TICKS_PER_BAR + beat * 960); } }
+    const j = make('jungle', s, { ...straight, bars: 4 }), loud = j.lanes.find(l => l.drum === 'snare')!.notes.filter(n => n.velocity > 105).map(n => n.start);
+    expect(starts(j, 'kick')[0]).toBe(0);
+    for (let b = 0; b < 4; b++) expect(loud).toContain(b * TICKS_PER_BAR + 960);
+  }
+});
