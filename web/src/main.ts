@@ -1,4 +1,4 @@
-import { compare, demoPattern, double, generate, isFree, lane, newSeed, quantize, readPattern, recipe, setBars, STYLES, TICKS_PER_BAR, type Lane, type Recipe, variation, GENRES, mixNumber } from '@pattern-cloner/engine';
+import { compare, DRUMS, demoPattern, double, generate, isFree, lane, newSeed, quantize, readPattern, recipe, setBars, STYLES, TICKS_PER_BAR, type Lane, type Recipe, variation, GENRES, mixNumber, blended, blendOf, namesOf, reblend, recipesOf, varyBlend, withRecipes, type Blend } from '@pattern-cloner/engine';
 import { Player } from './audio/player.ts';
 import { KITS, type KitId } from './kits/kits.ts';
 import { History } from './lib/history.ts';
@@ -169,19 +169,30 @@ const showTempo = tempo($('#tools'), () => pattern.bpm, setBpm);
 const exportSheet = new ExportSheet(() => pattern, setBpm);
 
 const styleSheet = new StyleSheet({
-  recipe: () => made(), playing: () => player.playing,
+  recipe: () => shown(), mixed: () => (pattern.blend ? namesOf(pattern) : null), playing: () => player.playing,
   choose(style) {
     const s = STYLES[style];
-    if (made().style === style && pattern.made) return;
+    if (made().style === style && pattern.made && !pattern.blend) return;
     player.kit = s.kit;
     build({ ...made(), style, swing: s.swing, human: s.human, seed: newSeed(), variations: [] }, s.bpm);
   },
-  change: part => build({ ...made(), ...part }),
+  change(part) {
+    if (!pattern.blend) return build({ ...made(), ...part });
+    const blend = withRecipes(pattern.blend, r => ({ ...r, ...part }));
+    remixed(blend, blended(blend, pattern.bars, lockedLanes()));
+  },
   bars(n) { if (hasNotes(pattern)) resize(n); else build({ ...made(), bars: n }); },
   generate: () => fresh(), play: () => $('#play').click(),
 });
 /** The recipe of this pattern, or the last one used. */
 const made = (): Recipe => ({ ...(pattern.made ?? settings.recipe), bars: pattern.bars });
+/** What the sliders show. For a mix that is the middle of all it was made from. */
+const shown = (): Recipe => {
+  const all = pattern.blend ? recipesOf(pattern) : [], mid = (k: 'density' | 'complexity' | 'swing' | 'human') => all.reduce((n, r) => n + r[k], 0) / all.length;
+  return all.length ? { ...made(), density: mid('density'), complexity: mid('complexity'), swing: mid('swing'), human: mid('human') } : made();
+};
+/** Puts new lanes of a mix into the grid. Name, tempo and locks stay. */
+function remixed(blend: Blend, lanes: Lane[]) { replace({ ...pattern, blend, lanes }); commit(); }
 const keyOf = (l: Lane) => l.drum ?? l.name;
 const lockedLanes = () => pattern.lanes.filter(l => pattern.locked?.includes(keyOf(l)));
 /** Replaces every drum that is not locked. While it plays, the new pattern takes over without a stop. */
@@ -192,10 +203,12 @@ function build(r: Recipe, bpm = pattern.made ? pattern.bpm : STYLES[r.style].bpm
   keep(); commit();
 }
 const fresh = () => {
+  if (pattern.blend) { const n = reblend(pattern.blend, pattern.bars, newSeed(), lockedLanes()); return remixed(n.blend, n.lanes); }
   // The first pattern of a style brings its kit. After that the choice of kit stays.
   if (!pattern.made) player.kit = STYLES[made().style].kit;
   build({ ...made(), seed: newSeed(), variations: [] });
 };
+const ORDER = (l: Lane) => (l.drum ? Object.keys(DRUMS).indexOf(l.drum) : 99);
 const allLocked = () => pattern.lanes.length > 0 && lockedLanes().length === pattern.lanes.length;
 
 /** Puts a pattern into a slot that may not be the open one. Undo in that slot brings back what was there. */
@@ -231,7 +244,9 @@ const home: Home = new Home({
     if (!hasNotes(pattern) && slot !== 'mix') styleSheet.open();
   },
   another(slot) {
-    const w = desk[slot]!, kept = w.lanes.filter(l => w.locked?.includes(keyOf(l))), r = { ...w.made!, bars: w.bars, seed: newSeed(), variations: [] }, next: Work = { ...generate(r, w.bpm, kept), made: r, ...(kept.length && { locked: w.locked }) };
+    const w = desk[slot]!, kept = w.lanes.filter(l => w.locked?.includes(keyOf(l)));
+    if (w.blend) return put(slot, { ...w, ...reblend(w.blend, w.bars, newSeed(), kept) });
+    const r = { ...w.made!, bars: w.bars, seed: newSeed(), variations: [] }, next: Work = { ...generate(r, w.bpm, kept), made: r, ...(kept.length && { locked: w.locked }) };
     for (const l of next.lanes) l.kit ??= w.lanes.find(o => keyOf(o) === keyOf(l))?.kit ?? w.lanes[0]?.kit ?? STYLES[r.style].kit;
     put(slot, next);
   },
@@ -239,9 +254,11 @@ const home: Home = new Home({
   copy: (from, to) => put(to, structuredClone(desk[from]!)),
   undo(slot) { const w = histories[slot].undo(); if (w) { desk[slot] = w; if (slot === desk.slot) replace(w); keepDesk(); } },
   finish(m) {
-    const made = (desk.x <= 0.5 ? desk.a! : desk.b!).made ?? desk.a!.made ?? desk.b!.made, p: Work = structuredClone(m.pattern);
-    // Generate and Variation go on in the style that is louder in the mix.
-    if (made) p.made = { ...made, bars: p.bars, variations: [] };
+    const all = new Set(Object.values(m.sides)), only = all.size === 1 && !all.has('both') ? [...all][0] as 'a' | 'b' : null, from = only && desk[only]!, p: Work = structuredClone(m.pattern);
+    // Generate and Variation go on with both sides. At an end of the fader there is only one.
+    const blend = from ? from.blend : blendOf(desk.a!, desk.b!, desk, m.sides), louder = from ? from.made : recipesOf(desk.x <= 0.5 ? desk.a! : desk.b!)[0] ?? recipesOf(desk.a!)[0] ?? recipesOf(desk.b!)[0];
+    if (blend) p.blend = structuredClone(blend);
+    if (louder) p.made = { ...louder, bars: p.bars, variations: from ? louder.variations : [] };
     // Every new mix of a pair gets the next number. The same mix again keeps its own.
     if (desk.mix && printOf(desk.mix) === printOf(p)) p.name = desk.mix.name;
     else if (p.name !== desk.a!.name && p.name !== desk.b!.name) {
@@ -270,8 +287,9 @@ function draw() {
   $<HTMLButtonElement>('#out').disabled = settings.view >= pattern.bars;
   if (document.activeElement !== $('#tools input')) showTempo();
   void drawStrip();
-  $('#style small').textContent = GENRES.find(g => g.styles.includes(made().style))?.name ?? '';
-  $('#style b').textContent = STYLES[made().style].name;
+  const mixed = pattern.blend ? namesOf(pattern) : null;
+  $('#style small').textContent = !mixed ? GENRES.find(g => g.styles.includes(made().style))?.name ?? '' : mixed.length === 2 ? `${mixed[0]} x` : 'Mix of';
+  $('#style b').textContent = !mixed ? STYLES[made().style].name : mixed.length === 2 ? mixed[1] : `${mixed.length} patterns`;
   $<HTMLButtonElement>('#vary').disabled = !pattern.lanes.some(l => l.notes.length);
   const filled = hasNotes(pattern), kept = filled && !!saved.find(pattern), h = $<HTMLButtonElement>('#save');
   h.disabled = !filled; h.classList.toggle('kept', kept); h.setAttribute('aria-pressed', String(kept)); h.setAttribute('aria-label', kept ? 'Saved. Tap to remove' : 'Save');
@@ -314,7 +332,9 @@ $('#generate').onclick = () => { if (allLocked()) status('Every drum is locked. 
 $('#vary').onclick = () => {
   if (allLocked()) return status('Every drum is locked. Unlock one to change it.');
   // From the notes as they are now, so that edits by hand stay unless their half bar is replaced.
-  const r = made(), seed = newSeed(), next = variation(pattern.lanes.filter(l => !lockedLanes().includes(l)), r, seed, lockedLanes()), kept = lockedLanes();
+  const r = made(), seed = newSeed(), kept = lockedLanes(), free = pattern.lanes.filter(l => !kept.includes(l)), { blend } = pattern;
+  if (blend) return remixed({ ...blend, variations: [...blend.variations, seed] }, [...varyBlend(free, blend, pattern.bars, seed, kept), ...kept].sort((a, b) => ORDER(a) - ORDER(b)));
+  const next = variation(free, r, seed, kept);
   // A second lane of the same drum stays as it is.
   replace({ ...pattern, lanes: pattern.lanes.flatMap((l, i) => (kept.includes(l) || pattern.lanes.findIndex(o => keyOf(o) === keyOf(l)) < i ? [l] : next.filter(n => keyOf(n) === keyOf(l)).slice(0, 1))).concat(next.filter(n => !pattern.lanes.some(l => keyOf(l) === keyOf(n)))), made: { ...r, variations: [...r.variations, seed] } });
   commit();
@@ -346,6 +366,7 @@ $('footer').addEventListener('click', e => {
   const held = lockedLanes(), stay = held.filter(l => l.kit !== k);
   player.kit = k;
   for (const l of pattern.lanes) if (!held.includes(l)) l.kit = k;
+  if (pattern.blend) pattern.blend.kit = k;
   keep(); commit();
   status(stay.length ? `Locked, so not changed: ${stay.map(l => `${l.name} ${l.kit}`).join(', ')}.` : '');
 });

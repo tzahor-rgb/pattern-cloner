@@ -11,6 +11,8 @@ const SLIDERS = [
 
 export interface StyleHost {
   recipe(): Recipe;
+  /** What was mixed, when the pattern is a mix. */
+  mixed(): string[] | null;
   playing(): boolean;
   choose(s: StyleId): void;
   /** Rebuilds the pattern from the same idea with other settings. */
@@ -25,6 +27,7 @@ export interface StyleHost {
 export class StyleSheet {
   private genre = 0;
   private readonly sheet = new Sheet(`
+    <p class="info mix" hidden></p>
     <section><h2>Genre</h2><div class="seg genres">${GENRES.map((g, i) => `<button data-genre="${i}">${g.name}</button>`).join('')}</div></section>
     <section><h2>Style</h2><div class="kinds styles"></div></section>
     <section><h2>Length in bars</h2><div class="seg">${[1, 2, 4, 8].map(n => `<button data-bars="${n}">${n}</button>`).join('')}</div></section>
@@ -38,7 +41,7 @@ export class StyleSheet {
     r.addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('button');
       if (!b) return;
-      if (b.dataset.genre) { this.genre = Number(b.dataset.genre); const all = GENRES[this.genre].styles; if (all.length === 1) host.choose(all[0]); }
+      if (b.dataset.genre) { this.genre = Number(b.dataset.genre); const all = GENRES[this.genre].styles; if (all.length === 1 && !host.mixed()) host.choose(all[0]); }
       else if (b.dataset.style) host.choose(b.dataset.style as StyleId);
       else if (b.dataset.bars) host.bars(Number(b.dataset.bars));
       else if (b.classList.contains('generate')) host.generate();
@@ -55,10 +58,13 @@ export class StyleSheet {
   get isOpen() { return this.sheet.isOpen; }
   private label(key: string, v: number) { $(`[data-of=${key}]`, this.sheet.body).textContent = `${v}%`; }
   draw() {
-    const r = this.sheet.body, now = this.host.recipe(), on = (sel: string, is: (b: HTMLElement) => boolean) => r.querySelectorAll<HTMLElement>(sel).forEach(b => { b.classList.toggle('on', is(b)); b.setAttribute('aria-pressed', String(is(b))); });
+    const r = this.sheet.body, now = this.host.recipe(), mixed = this.host.mixed(), on = (sel: string, is: (b: HTMLElement) => boolean) => r.querySelectorAll<HTMLElement>(sel).forEach(b => { b.classList.toggle('on', is(b)); b.setAttribute('aria-pressed', String(is(b))); });
     $('.styles', r).innerHTML = GENRES[this.genre].styles.map(s => `<button data-style="${s}"><b>${STYLES[s].name}</b><span>${STYLES[s].about}</span></button>`).join('');
+    const info = $('.mix', r);
+    info.hidden = !mixed;
+    info.textContent = mixed ? `A mix of ${mixed.join(' and ')}. Generate makes both anew and mixes them the same way. The sliders change both. A style below replaces the mix.` : '';
     on('[data-genre]', b => Number(b.dataset.genre) === this.genre);
-    on('[data-style]', b => b.dataset.style === now.style);
+    on('[data-style]', b => !mixed && b.dataset.style === now.style);
     on('[data-bars]', b => Number(b.dataset.bars) === now.bars);
     for (const s of SLIDERS) { const v = Math.round(now[s.key] * s.scale); $<HTMLInputElement>(`[data-key=${s.key}]`, r).value = String(v); this.label(s.key, v); }
     $('.play', r).textContent = this.host.playing() ? 'Stop' : 'Play';

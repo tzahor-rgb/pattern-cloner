@@ -1,10 +1,10 @@
-import { problems, readPattern, writePattern, type Lane, type MashSettings, type PartId, type Pattern, type Recipe, type Side } from '@pattern-cloner/engine';
+import { problems, readPattern, writePattern, type Lane, type Made, type MashSettings, type PartId, type Pattern, type Recipe, type Side } from '@pattern-cloner/engine';
 import type { KitId } from '../kits/kits.ts';
 import type { PictureRef } from './pictures.ts';
 
 const PATTERN = 'pattern-cloner:pattern', SETTINGS = 'pattern-cloner:settings', SOURCE = 'pattern-cloner:source', MADE = 'pattern-cloner:made';
 /** A pattern with what it was read from. The extra parts stay in this browser and are never exported. */
-export interface Work extends Pattern { source?: { pictures: PictureRef[]; read: Lane[] }; /** What the generator made it from. */ made?: Recipe; /** Drums that the generator leaves alone. */ locked?: string[] }
+export interface Work extends Made { source?: { pictures: PictureRef[]; read: Lane[] } }
 /** The places for patterns: two decks, and what was mixed from them. */
 export type Slot = Side | 'mix';
 /** Everything the app holds. A slot without notes counts as empty. */

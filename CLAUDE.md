@@ -30,7 +30,7 @@ Two patterns side by side like DJ decks, a crossfader between them. Far left is 
 - Hits that collide across patterns give way (`YIELD`); the number is shown on the screen.
 - A mix can have two lanes of one drum with different machines. Code that finds a lane by its drum must expect that.
 - Every new mix of a pair is numbered 01, 02, ... (`mixNumber`, the last number is kept in `Desk.mixes`). The number stays visible when a name is cut (`nameHtml`), and is dropped from the name when the mix itself is mixed.
-- After a mash, Generate and Variation go on in the style of the louder side.
+- After a mash, Generate, Variation, the sliders and New go on with both sides (the owner's rule): `Work.blend` (`engine/src/blend.ts`) keeps both recipes, the fader and who plays what. A side without a recipe keeps its notes. Choosing a style replaces the mix. At an end of the fader the mix is just that side.
 
 ## Saved patterns (`web/src/lib/saved.ts`, `web/src/ui/savedsheet.ts`, 0.8.0)
 - The heart in the grid and on the decks saves a copy, in localStorage. It is lit when these very notes, tempo and machines are saved already (`printOf`, the name does not count), and then a tap removes. A changed pattern is a new one; what was saved never changes from the grid.

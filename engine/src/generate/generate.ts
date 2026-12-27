@@ -42,23 +42,27 @@ function draw(r: Recipe, seed: number): Lane[] {
 
 /** Takes single half bars of some drums from another pattern in the same style. */
 function vary(lanes: Lane[], other: Lane[], bars: number, seed: number): Lane[] {
-  const kinds = [...new Set([...lanes, ...other].map(keyOf))], half = TICKS_PER_BAR / 2, of = (list: Lane[], d: string) => list.find(l => keyOf(l) === d);
+  // A mix may have the same drum twice, from two machines. The second one is a kind of its own.
+  const named = (list: Lane[]) => new Map(list.map((l, i) => [`${keyOf(l)}${'+'.repeat(list.slice(0, i).filter(o => keyOf(o) === keyOf(l)).length)}`, l]));
+  const all = named(lanes), others = named(other), kinds = [...new Set([...all.keys(), ...others.keys()])], half = TICKS_PER_BAR / 2;
   // A few ticks early still belongs to the half that follows.
   const part = (n: Note) => Math.min(bars * 2 - 1, Math.floor((n.start + 24) / half));
   return kinds.map(d => {
-    const take = (n: Note) => chance(seed, `${d}${part(n)}`) < 0.28, now = of(lanes, d), next = of(other, d), notes = [...(now?.notes ?? []).filter(n => !take(n)), ...(next?.notes ?? []).filter(take)].sort((a, b) => a.start - b.start);
+    const take = (n: Note) => chance(seed, `${d}${part(n)}`) < 0.28, now = all.get(d), next = others.get(d);
+    if (d.endsWith('+') && !next) return now!;
+    const notes = [...(now?.notes ?? []).filter(n => !take(n)), ...(next?.notes ?? []).filter(take)].sort((a, b) => a.start - b.start);
     return { ...(now ?? next)!, notes: notes.filter((n, i) => !i || n.start - notes[i - 1].start >= 12).map(n => ({ ...n })) };
   }).filter(l => l.notes.length);
 }
 
-const keyOf = (l: Lane) => l.drum ?? l.name;
+export const keyOf = (l: Lane) => l.drum ?? l.name;
 const text = (l: Lane[]) => JSON.stringify(l.map(x => [x.drum, x.notes.map(n => n.start)]));
 
 /** Changes about a quarter of a pattern and stays in its style. Always changes something, unless there is no lane. */
-export function variation(lanes: Lane[], r: Recipe, seed: number, /** Drums that are locked: nothing is made for them, so that the change lands on another. */ held: Lane[] = []): Lane[] {
-  const skip = new Set(held.map(keyOf)), before = text(lanes);
+export function variation(lanes: Lane[], r: Recipe | ((seed: number) => Lane[]), seed: number, /** Drums that are locked: nothing is made for them, so that the change lands on another. */ held: Lane[] = [], bars = typeof r === 'function' ? 1 : r.bars): Lane[] {
+  const skip = new Set(held.map(keyOf)), before = text(lanes), other = typeof r === 'function' ? r : (s: number) => draw(r, s);
   let out = lanes;
-  for (let i = 0; i < 20 && text(out) === before; i++) out = vary(lanes, draw(r, seed + i * 7919).filter(l => !skip.has(keyOf(l))), r.bars, seed + i);
+  for (let i = 0; i < 20 && text(out) === before; i++) out = vary(lanes, other(seed + i * 7919).filter(l => !skip.has(keyOf(l))), bars, seed + i);
   return out;
 }
 

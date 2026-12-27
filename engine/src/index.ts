@@ -7,6 +7,7 @@ export * from './edit.ts';
 export * from './demo.ts';
 export * from './compare.ts';
 export * from './mash.ts';
+export * from './blend.ts';
 export type { Box, Picture } from './vision/image.ts';
 export * from './vision/grid.ts';
 export * from './vision/read.ts';

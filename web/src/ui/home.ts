@@ -127,7 +127,7 @@ export class Home {
       $('h3 span', d).innerHTML = full ? nameHtml(w!.name) : '<b>Empty</b>';
       $('small', d).textContent = full ? about(w!) : 'No pattern yet';
       $('div', d).innerHTML = full
-        ? `<button data-open="${side}">Open</button>${w!.made ? `<button data-another="${side}">New</button>` : ''}<button class="clear" data-clear="${side}" aria-label="Empty deck ${side.toUpperCase()}">✕</button>`
+        ? `<button data-open="${side}">Open</button>${w!.made || w!.blend ? `<button data-another="${side}">New</button>` : ''}<button class="clear" data-clear="${side}" aria-label="Empty deck ${side.toUpperCase()}">✕</button>`
         : this.host.savedCount() ? `<button data-open="${side}">Make ${side.toUpperCase()}</button><button class="from" data-from="${side}">Saved</button>` : `<button data-open="${side}">Make pattern ${side.toUpperCase()}</button>`;
     }
     const m = $('.mixed', r);
