@@ -54,6 +54,7 @@ Two patterns side by side like DJ decks, a crossfader between them. Far left is 
 - `main.ts` sets `data-started` in its last line; without it the splash says that the app did not start.
 - `deploy.yml` puts every new version number into a GitHub release with `scripts/archive.sh`.
 - `checks/` are the screen checks. Run them all before a release.
+- The owner also uses both apps on an iPad and a Mac, each device with its own work. Without a touch screen files are saved to the downloads (`web/src/lib/hand.ts`).
 
 ## Decisions
 - Both apps open with a short splash (logo, name, version; inline in `index.html`), so that the owner can tell a new start from a window that was still open. It must never show when the app only comes back to the front. While it is up, `html.starting` hides dialogs, because they lie above everything.

@@ -1,6 +1,7 @@
 import { PARTS, partOf, TICKS_PER_BAR, type PartId, type Pattern, type Side } from '@pattern-cloner/engine';
 import { backupName, readBackup, writeBackup } from '../lib/backup.ts';
 import type { Saved, SavedPattern } from '../lib/saved.ts';
+import { canShare, save } from '../lib/hand.ts';
 import { $, escape } from './dom.ts';
 import { Sheet } from './sheet.ts';
 
@@ -66,11 +67,7 @@ export class SavedSheet {
   private async backup() {
     const list = [...this.saved.list], file = new File([writeBackup(list)], backupName(list.length), { type: 'application/json' });
     const done = () => { this.saved.backedUp(list); this.say(`${list.length} ${list.length === 1 ? 'pattern is' : 'patterns are'} in the backup file.`); };
-    if (!navigator.canShare?.({ files: [file] })) {
-      const a = document.createElement('a'), url = URL.createObjectURL(file);
-      a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
-      return done();
-    }
+    if (!canShare([file])) { save(file); return done(); }
     try { await navigator.share({ files: [file] }); done(); } catch (err) {
       if ((err as DOMException).name !== 'AbortError') this.say(`The backup could not be shared (${(err as Error).message || (err as DOMException).name}).`);
     }

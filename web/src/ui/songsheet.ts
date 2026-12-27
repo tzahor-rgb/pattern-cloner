@@ -3,6 +3,7 @@ import Mp3Worker from '../audio/mp3.worker.ts?worker';
 import type { Samples } from '../audio/render.ts';
 import type { KitId } from '../kits/kits.ts';
 import { clock, LENGTHS, letter, loadSong, MOST_BARS, MOST_SECONDS, saveSong, seconds, songFile, type Choice, type Song } from '../lib/song.ts';
+import { canShare, onDesk, save } from '../lib/hand.ts';
 import { $, escape, fmt } from './dom.ts';
 import { about } from './savedsheet.ts';
 import { Sheet } from './sheet.ts';
@@ -90,7 +91,7 @@ export class SongSheet {
   private tooLong(bars: number) { return bars > MOST_BARS || seconds(bars, this.bpm) > MOST_SECONDS; }
   private drawAction() {
     const b = $<HTMLButtonElement>('.share', this.sheet.body), bars = this.parts.reduce((n, p) => n + p.bars, 0);
-    b.textContent = this.worker ? 'Making the MP3…' : this.file ? `Share MP3 (${(this.file.file.size / 1e6).toFixed(1)} MB)` : 'Make MP3';
+    b.textContent = this.worker ? 'Making the MP3…' : this.file ? `${onDesk() ? 'Save' : 'Share'} MP3 (${(this.file.file.size / 1e6).toFixed(1)} MB)` : 'Make MP3';
     b.disabled = !!this.worker || !bars || this.tooLong(bars);
     $('progress', this.sheet.body).hidden = !this.worker;
   }
@@ -124,7 +125,7 @@ export class SongSheet {
   /** Only after a tap of its own: iOS opens the share menu at no other time. */
   private async share() {
     const files = [this.file!.file];
-    if (!navigator.canShare?.({ files })) { const a = document.createElement('a'); a.href = this.file!.url; a.download = files[0].name; a.click(); return; }
+    if (!canShare(files)) { save(files[0]); this.status(`Saved to your downloads: ${files[0].name}`); return; }
     try { await navigator.share({ files }); } catch (err) {
       if ((err as DOMException).name !== 'AbortError') this.status(`Sharing did not work (${(err as Error).message || (err as DOMException).name}). Tap Share again.`);
     }

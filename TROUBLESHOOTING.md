@@ -94,6 +94,7 @@ A release is made by the last step of `deploy.yml` for every new version number,
 - localStorage: `desk` (both decks and the mix), `saved` (the list), `backed-up` (ids), `settings`, `song` (parts of the MP3), `errors`. `saved:damaged` is a copy of a list that could not be read completely. `pattern`, `source`, `made` and `mash` are from before 0.7 and only read.
 
 ## Known limits, not faults
+- iPad and Mac work with the same address. Every device has its own storage. Without a touch screen (`onDesk` in `web/src/lib/hand.ts`) files are saved to the downloads, because the share menu of macOS cannot save into a folder. iPads say that they are a Mac, but have touch points.
 - At most 64 bars in a pattern, 128 bars and 5 minutes in an MP3. The MP3 is mono and a rough reference.
 - Undo is lost when the app closes.
 - The label under the icon stays what it was when the icon was added.

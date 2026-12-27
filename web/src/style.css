@@ -163,6 +163,7 @@ button.mp3 { width: 100%; text-align: left; padding: 10px 12px; } .mp3 b, .mp3 s
 
 .actions { position: sticky; bottom: 0; margin: 0 calc(-1 * var(--right)) 0 calc(-1 * var(--left)); padding: 8px var(--right) calc(env(safe-area-inset-bottom) + 10px) var(--left); background: var(--bg); border-top: 1px solid var(--line); }
 .actions div { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+.actions div:has(.zip[hidden]) { grid-template-columns: 1fr; }
 .actions button { min-height: 56px; }
 .actions .share { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; font-size: 18px; }
 .status, #status { font-size: 14px; color: var(--accent); }

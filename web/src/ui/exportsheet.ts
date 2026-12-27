@@ -1,5 +1,6 @@
 import { fileStem, FILLS, type Pattern } from '@pattern-cloner/engine';
 import { exportFiles, zipFile, type ExportChoice, type ExportResult } from '../lib/exports.ts';
+import { canShare, onDesk, save } from '../lib/hand.ts';
 import { $, escape } from './dom.ts';
 import { Sheet } from './sheet.ts';
 import { tempo, tempoHtml } from './tempo.ts';
@@ -72,15 +73,21 @@ export class ExportSheet {
     const n = ready?.files.length ?? 0;
     $<HTMLButtonElement>('.share', r).disabled = $<HTMLButtonElement>('.zip', r).disabled = !n;
     if (!ready) return;
-    $('.share', r).textContent = n > 1 ? `Share ${n} files` : 'Share';
-    $('.count', r).textContent = n ? `Ready: ${n} ${n === 1 ? 'file' : 'files'}, ${ready.bars} bars. Tap one to share only that` : 'Nothing to share';
+    $('.share', r).textContent = onDesk() ? (n > 1 ? `Save ${n} files as ZIP` : 'Save') : n > 1 ? `Share ${n} files` : 'Share';
+    $('.zip', r).hidden = onDesk();
+    $('.count', r).textContent = n ? `Ready: ${n} ${n === 1 ? 'file' : 'files'}, ${ready.bars} bars. ${onDesk() ? 'Click one to save only that' : 'Tap one to share only that'}` : 'Nothing to share';
     $('.remarks', r).textContent = ready.remarks.join(' ');
     $('.files', r).innerHTML = ready.files.map((f, i) => `<button data-file="${i}">${escape(f.name)}</button>`).join('');
   }
 
   private async share(files: File[]) {
     this.status('');
-    if (!navigator.canShare?.({ files })) { this.status(files[0].type === 'application/zip' ? 'This browser cannot share files.' : 'This browser cannot share these files. Try "Share as ZIP".'); return; }
+    if (!canShare(files)) {
+      const file = files.length > 1 ? this.ready!.zip : files[0];
+      save(file);
+      this.status(`Saved to your downloads: ${file.name}`);
+      return;
+    }
     try {
       await navigator.share({ files });
     } catch (err) {
