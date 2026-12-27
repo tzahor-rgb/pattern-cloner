@@ -17,6 +17,8 @@ import { tempo, tempoHtml } from './ui/tempo.ts';
 import './style.css';
 
 declare const __APP_VERSION__: string;
+const splash = document.querySelector('#splash small');
+if (splash) splash.textContent = __APP_VERSION__.split(' ')[0];
 
 $('#app').innerHTML = `
   <header>

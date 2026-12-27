@@ -47,6 +47,7 @@ Two patterns side by side like DJ decks, a crossfader between them. Far left is 
 - The file name has "Drums" and the BPM, which LoopSketch reads.
 
 ## Decisions
+- Both apps open with a short splash (logo, name, version; inline in `index.html`), so that the owner can tell a new start from a window that was still open. It must never show when the app only comes back to the front. While it is up, `html.starting` hides dialogs, because they lie above everything.
 - A pattern that gets longer is never left with a hole (the owner's rule): `setBars` goes on with its round, also from the style screen. Only Generate, style and sliders make new notes.
 - Time is whole ticks, 960 per beat, never rounded to the grid. Quantize is only ever an explicit action.
 - Always 4/4. One MIDI file = format 0, one track, end-of-track at the full length. All parts of an export have equal length.
