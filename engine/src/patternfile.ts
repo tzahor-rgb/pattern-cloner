@@ -3,6 +3,8 @@ import { PPQ, problems, type Note, type Pattern } from './pattern.ts';
 
 /** The pattern file is described in docs/pattern-file.md. Raise the version when older readers would misread a file. */
 export const FORMAT = 'pattern-cloner', VERSION = 1;
+/** The format of a file with all saved patterns. The app reads it, not this file. */
+export const BACKUP = 'pattern-cloner-backup';
 
 export const writePattern = (p: Pattern) => JSON.stringify({
   format: FORMAT, version: VERSION, name: p.name, bpm: p.bpm, timeSignature: [4, 4], bars: p.bars, ticksPerBeat: PPQ,
@@ -16,6 +18,7 @@ export const writePattern = (p: Pattern) => JSON.stringify({
 export function readPattern(json: string): Pattern {
   let d: any;
   try { d = JSON.parse(json); } catch { throw new Error('this is not a pattern file'); }
+  if (d?.format === BACKUP) throw new Error('this is a backup of many patterns. Open it with Restore in the Saved list');
   if (d?.format !== FORMAT) throw new Error('this is not a pattern file');
   if (d.version !== VERSION) throw new Error(`this pattern file has version ${d.version}, but only version ${VERSION} can be read`);
   if (d.timeSignature?.[0] !== 4 || d.timeSignature?.[1] !== 4) throw new Error('only 4/4 is supported');

@@ -1,4 +1,5 @@
 import { PARTS, partOf, TICKS_PER_BAR, type PartId, type Pattern, type Side } from '@pattern-cloner/engine';
+import { backupName, readBackup, writeBackup } from '../lib/backup.ts';
 import type { Saved, SavedPattern } from '../lib/saved.ts';
 import { $, escape } from './dom.ts';
 import { Sheet } from './sheet.ts';
@@ -23,8 +24,9 @@ export class SavedSheet {
   /** The one that is heard. */
   heard: SavedPattern | null = null;
   private target: Side | null = null;
-  private gone: SavedPattern | null = null;
-  private readonly sheet = new Sheet('<p class="tip" role="status"><span></span><button class="undo" hidden>Undo</button></p><div class="saved"></div>');
+  /** What happened last, and how to take it back. */
+  private last: { text: string; undo?: () => boolean } | null = null;
+  private readonly sheet = new Sheet('<p class="tip" role="status"><span></span><button class="undo" hidden>Undo</button></p><div class="saved"></div><div class="actions"><div><button class="backup">Back up all</button><label class="pick">Restore<input type="file" accept=".json,application/json"></label></div></div>');
 
   constructor(private readonly saved: Saved, private readonly host: SavedHost) {
     const r = this.sheet.body;
@@ -34,16 +36,19 @@ export class SavedSheet {
     r.addEventListener('click', e => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('button'), s = saved.get(b?.closest<HTMLElement>('[data-id]')?.dataset.id ?? '');
       if (!b) return;
-      if (b.classList.contains('undo')) { if (this.gone && saved.restore(this.gone)) this.gone = null; return this.fill(); }
+      if (b.classList.contains('undo')) { if (this.last?.undo?.()) this.last = null; if (this.heard && !saved.get(this.heard.id)) { host.stop(); this.heard = null; } return this.fill(); }
+      if (b.classList.contains('backup')) return void this.backup();
       if (!s) return;
       if (b.classList.contains('hear')) {
         if (this.heard === s && host.playing()) host.stop(); else { this.heard = s; host.start(); }
         this.draw();
       } else if (b.dataset.use) { this.sheet.close(); host.use(s, b.dataset.use as Side); }
-      else if (b.classList.contains('remove') && saved.remove(s.id)) { if (this.heard === s) { host.stop(); this.heard = null; } this.gone = s; this.fill(); }
+      else if (b.classList.contains('remove') && saved.remove(s.id)) { if (this.heard === s) { host.stop(); this.heard = null; } this.last = { text: `${s.work.name} was removed.`, undo: () => saved.restore(s) }; this.fill(); }
     });
     r.addEventListener('change', e => {
-      const i = e.target as HTMLInputElement, id = i.closest<HTMLElement>('[data-id]')?.dataset.id;
+      const i = e.target as HTMLInputElement;
+      if (i.type === 'file') { const f = i.files?.[0]; if (f) void this.restore(f).finally(() => { i.value = ''; }); return; }
+      const id = i.closest<HTMLElement>('[data-id]')?.dataset.id;
       if (!id) return;
       const was = this.heard?.id;
       saved.rename(id, i.value);
@@ -54,7 +59,30 @@ export class SavedSheet {
   }
   get isOpen() { return this.sheet.isOpen; }
   /** With a target, the button for that deck stands out. */
-  open(target: Side | null) { this.target = target; this.gone = null; this.heard = null; this.fill(); this.sheet.open(); (document.activeElement as HTMLElement | null)?.blur(); }
+  open(target: Side | null) { this.target = target; this.last = null; this.heard = null; this.fill(); this.sheet.open(); (document.activeElement as HTMLElement | null)?.blur(); }
+
+  private say(text: string, undo?: () => boolean) { this.last = { text, undo }; this.fill(); this.sheet.body.scrollTop = 0; }
+  /** The file is made at once, because iOS opens its share menu only right after the tap. */
+  private async backup() {
+    const list = [...this.saved.list], file = new File([writeBackup(list)], backupName(list.length), { type: 'application/json' });
+    const done = () => { this.saved.backedUp(list); this.say(`${list.length} ${list.length === 1 ? 'pattern is' : 'patterns are'} in the backup file.`); };
+    if (!navigator.canShare?.({ files: [file] })) {
+      const a = document.createElement('a'), url = URL.createObjectURL(file);
+      a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+      return done();
+    }
+    try { await navigator.share({ files: [file] }); done(); } catch (err) {
+      if ((err as DOMException).name !== 'AbortError') this.say(`The backup could not be shared (${(err as Error).message || (err as DOMException).name}).`);
+    }
+  }
+  private async restore(f: File) {
+    try {
+      const { list, broken } = readBackup(await f.text()), r = this.saved.merge(list), n = r?.added.length ?? 0;
+      if (!r) return this.say('The device has no room for this backup. Nothing was changed.');
+      this.saved.backedUp(r.added);
+      this.say([n ? `${n} ${n === 1 ? 'pattern' : 'patterns'} added.` : 'Nothing new in this file.', r.already && `${r.already} ${r.already === 1 ? 'was' : 'were'} here already.`, broken && `${broken} could not be read.`].filter(Boolean).join(' '), n ? () => this.saved.removeAll(r.added) : undefined);
+    } catch (err) { this.say(`Not restored: ${err instanceof Error ? err.message : err}.`); }
+  }
 
   private fill() {
     const r = this.sheet.body, all = this.saved.list;
@@ -66,9 +94,10 @@ export class SavedSheet {
     this.draw();
   }
   draw() {
-    const r = this.sheet.body, n = this.saved.list.length;
-    $('.tip span', r).textContent = this.gone ? `${this.gone.work.name} was removed.` : n ? `${n} saved. Tap a name to change it.` : 'Nothing saved yet. Tap the heart on a pattern you like.';
-    $('.tip .undo', r).hidden = !this.gone;
+    const r = this.sheet.body, n = this.saved.list.length, open = this.saved.exposed;
+    $('.tip span', r).textContent = this.last ? this.last.text : n ? `${n} saved${open ? `, ${open === n ? (n === 1 ? 'not' : 'none') : open === 1 ? '1 not' : `${open} not`} in a backup yet` : ', all in a backup'}. Tap a name to change it.` : 'Nothing saved yet. Tap the heart on a pattern you like, or restore a backup.';
+    $('.tip .undo', r).hidden = !this.last?.undo;
+    $<HTMLButtonElement>('.backup', r).disabled = !n;
     r.querySelectorAll<HTMLElement>('.kept').forEach(k => {
       const on = this.heard?.id === k.dataset.id && this.host.playing(), b = $('.hear', k);
       b.textContent = on ? '■' : '▶'; b.classList.toggle('on', on); b.setAttribute('aria-label', on ? 'Stop' : 'Listen');

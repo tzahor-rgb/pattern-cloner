@@ -35,7 +35,7 @@ Two patterns side by side like DJ decks, a crossfader between them. Far left is 
 ## Saved patterns (`web/src/lib/saved.ts`, `web/src/ui/savedsheet.ts`, 0.8.0)
 - The heart in the grid and on the decks saves a copy, in localStorage. It is lit when these very notes, tempo and machines are saved already (`printOf`, the name does not count), and then a tap removes. A changed pattern is a new one; what was saved never changes from the grid.
 - The list plays a pattern, renames it, and puts it on deck A or B. Removing can be undone while the list is open.
-- Only on this device: deleting the app from the home screen deletes them. A backup file for the whole list does not exist yet.
+- Only on this device: deleting the app from the home screen deletes them. So `web/src/lib/backup.ts` writes the whole list to one JSON file and reads it back (0.14.0), with recipes and mixes. Restoring only ever adds: the same notes are not added twice, equal names get a number, and Undo takes it back. A single pattern file can be restored too. What is in no backup yet is counted. The decks are not in the backup.
 
 ## Decisions
 - A pattern that gets longer is never left with a hole (the owner's rule): `setBars` goes on with its round, also from the style screen. Only Generate, style and sliders make new notes.
